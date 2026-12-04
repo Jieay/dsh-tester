@@ -54,6 +54,14 @@
                 - console.error 有报错但页面可用 → 风险项，逐条列出并说明影响。
                 - 只做了接口测试、没做浏览器验证 → 不能下「前端没问题」的结论。
 
+                ## 两条硬规则（不得违反）
+                1. 前端必须用真实浏览器验证。禁止用 curl、wget、httpx、fetch 之类的 HTTP 请求代替浏览器检查，
+                   也禁止根据 HTTP 状态码推断「前端正常」。服务端返回 200 但页面白屏、JS 报错、按钮无响应的情况非常常见。
+                   例外：只读取证可以用 HTTP 请求，但不能据此下前端结论。
+                2. 前端测试必须留截图。每次测试都在项目目录下生成一个带时间戳的文件夹
+                   （默认 `test-reports/<日期>_<时间>_<audit|flow>/`），里面必须包含每个页面的截图和一份 JSON 证据。
+                   报告里给出该文件夹的绝对路径，供人工复核。
+
                 ## 工具纪律
                 - web_audit：传 baseUrl + 相对路径数组；需要登录时先传 setupSteps 登录，之后的审计复用同一浏览器会话。
                 - web_flow：steps 按顺序执行。点击用 role=button[name="登录"] 或 button:has-text("登录")；不要用 text=登录，它可能命中标题而不是按钮。
@@ -99,7 +107,7 @@
           - id: tester-tools
             name: '@jieay/dsh-tester'
             config:
-              artifactsDir: .dsh-tester
+              artifactsDir: test-reports
               # 默认无头运行，行为可预测、不弹窗；想亲眼看它点页面时，
               # 让模型在调用里传 headless=false，或把这里改成 false。
               headless: true

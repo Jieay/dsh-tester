@@ -53,6 +53,16 @@ const ROUTES = {
         fetch('/api/fail').then((r) => { if (!r.ok) console.error('api failed', r.status) })
       </script>`))
   },
+  // 外壳页：正文在 iframe 里，顶层只有导航文字（禅道这类服务端渲染应用的形态）。
+  '/iframe-shell': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`
+      <div id="app"><nav>导航</nav><iframe id="content" src="/iframe-inner" style="width:100%;height:400px"></iframe></div>`))
+  },
+  '/iframe-inner': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`<div id="app"><h1>iframe 里的真实内容</h1><p>这一段文字只存在于子 frame 中，顶层文档看不到。</p></div>`))
+  },
   '/login': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`

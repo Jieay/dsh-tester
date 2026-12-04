@@ -130,6 +130,30 @@ test('flow reports the failing step and keeps a screenshot', async () => {
   assert.ok(existsSync(report.screenshot), `expected a failure screenshot at ${report.screenshot}`)
 })
 
+test('audit counts iframe text so a shell page is not called blank', async () => {
+  const report = await auditPages({ urls: [`${fixture.baseUrl}/iframe-shell`], ...common() })
+  const [page] = report.pages
+  // 顶层只有「导航」两个字，真实内容在 iframe 里。
+  assert.equal(page.frameCount, 1, 'expected one child frame')
+  assert.ok(page.topTextLength < 20, `top document should be nearly empty, got ${page.topTextLength}`)
+  assert.ok(page.textLength > 20, `total text should include the frame, got ${page.textLength}`)
+  assert.equal(page.whiteScreen, false, 'a page whose content lives in a frame is not a blank page')
+  assert.equal(page.ok, true)
+})
+
+test('screenshots do not collide when pages differ only by query string', async () => {
+  // 服务端渲染应用靠 query 路由（禅道：index.php?m=...&f=...），
+  // 文件名若丢掉 query，多页截图会互相覆盖。
+  const report = await auditPages({
+    urls: [`${fixture.baseUrl}/login?step=1`, `${fixture.baseUrl}/login?step=2`],
+    ...common(),
+  })
+  const shots = report.pages.map((page) => page.screenshot)
+  assert.equal(report.pages.length, 2)
+  for (const shot of shots) assert.ok(existsSync(shot), `expected a screenshot at ${shot}`)
+  assert.notEqual(shots[0], shots[1], 'two pages must not share one screenshot path')
+})
+
 test('relative urls resolve against baseUrl, and refuse without one', () => {
   assert.equal(resolveUrl('/orders', 'http://127.0.0.1:5173'), 'http://127.0.0.1:5173/orders')
   assert.equal(resolveUrl('orders', 'http://127.0.0.1:5173'), 'http://127.0.0.1:5173/orders')

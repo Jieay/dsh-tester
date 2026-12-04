@@ -166,14 +166,15 @@
               },
               "whiteScreen": {
                 "type": "boolean",
-                "description": "Nothing rendered: no body text and no mounted root children."
+                "description": "判定为白屏：正文少于 20 字、根容器无子节点、且没有框架错误覆盖层。顶层文档与所有子 frame 的文本合计，因此 iframe 装载正文的应用不会被误判。"
               },
               "errorOverlay": {
                 "type": "string",
                 "description": "Matched framework error overlay selector, or empty."
               },
               "textLength": {
-                "type": "integer"
+                "type": "integer",
+                "description": "顶层文档与所有子 frame 的正文总字数。"
               },
               "consoleErrors": {
                 "type": "array",
@@ -207,6 +208,14 @@
               },
               "navigationError": {
                 "type": "string"
+              },
+              "topTextLength": {
+                "type": "integer",
+                "description": "仅顶层文档的正文长度；与 textLength 差值即为 iframe 内的文字量。"
+              },
+              "frameCount": {
+                "type": "integer",
+                "description": "页面里的子 frame 数量；正文在 iframe 里的应用此项大于 0。"
               }
             },
             "required": [
@@ -217,6 +226,8 @@
               "whiteScreen",
               "errorOverlay",
               "textLength",
+              "frameCount",
+              "topTextLength",
               "consoleErrors",
               "pageErrors",
               "failedRequests",

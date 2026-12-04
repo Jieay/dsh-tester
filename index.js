@@ -70,7 +70,8 @@ function renderAudit(value) {
   if (broken.length > 0) {
     lines.push('', '## 失败页面证据')
     for (const page of broken) {
-      lines.push('', `### ${page.url}`, `- 标题：${page.title || '(空)'}；正文长度 ${page.textLength}`)
+      lines.push('', `### ${page.url}`, `- 标题：${page.title || '(空)'}；正文长度 ${page.textLength}`
+        + (page.frameCount > 0 ? `（顶层 ${page.topTextLength} 字 + ${page.frameCount} 个 iframe 内 ${page.textLength - page.topTextLength} 字）` : ''))
       if (page.whiteScreen) lines.push('- 判定白屏：页面没有可见内容，通常是脚本报错或根组件未挂载')
       if (page.errorOverlay) lines.push(`- 框架错误覆盖层：${page.errorOverlay}`)
       if (page.navigationError) lines.push(`- 导航失败：${page.navigationError}`)

@@ -2,6 +2,7 @@
 node_modules/
 
 # Tool output: screenshots and JSON evidence from test runs
+test-reports/
 .dsh-tester/
 
 # Logs and OS noise
