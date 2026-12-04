@@ -13,6 +13,12 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 - insert:
+    # ── 0) 使用规则（Host 层，面向所有会话）──────────────────────────────────
+    # 让普通编码会话知道「改完前端要交给测试角色验」，并且不要用 curl 代替浏览器。
+    # 没有这一条，模型只会把 tester_subagent 当成通用子代理，不会主动使用。
+    - id: tester-usage
+      name: '@jieay/dsh-tester/usage'
+
     # ── 1) 可委派的测试子代理 ──────────────────────────────────────────────
     # `agentPreset` pins every child to the tester role. `maxDepth: 1` lets a
     # depth-0 session (the lead) delegate one level, and refuses a test child
