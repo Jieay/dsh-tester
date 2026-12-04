@@ -429,6 +429,10 @@
               },
               "detail": {
                 "type": "string"
+              },
+              "screenshot": {
+                "type": "string",
+                "description": "这一步执行后的截图路径（存在时）。"
               }
             },
             "required": [
@@ -443,7 +447,8 @@
           "type": "boolean"
         },
         "screenshot": {
-          "type": "string"
+          "type": "string",
+          "description": "结束时截图：全部通过时是最终状态，有失败时是失败现场的截图。"
         },
         "consoleErrors": {
           "type": "array",
@@ -476,6 +481,10 @@
         "omitted": {
           "type": "integer",
           "description": "How many evidence lines were dropped by the per-category cap."
+        },
+        "stepScreenshots": {
+          "type": "integer",
+          "description": "带截图的步骤数；每步都会留一张，便于定位是哪一步把页面弄坏的。"
         }
       },
       "required": [
@@ -492,7 +501,8 @@
         "pageErrors",
         "failedRequests",
         "httpErrors",
-        "omitted"
+        "omitted",
+        "stepScreenshots"
       ]
     }
   }

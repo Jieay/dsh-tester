@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl } from '../lib/audit.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
@@ -212,7 +212,8 @@ test('a flow run also writes report.md', async () => {
   const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
   assert.match(markdown, /^# 流程测试：通过/m)
   assert.match(markdown, /\| # \| 动作 \| 结果 \| 说明 \|/)
-  assert.match(markdown, /!\[最终截图\]\(final\.png\)/)
+  // 通过时标「最终状态」，失败时标「失败现场」——之前两者都写死「最终截图」，会误导
+  assert.match(markdown, /!\[最终状态\]\(final\.png\)/)
 })
 
 test('report summary surfaces failed requests even when the page renders fine', async () => {
@@ -281,6 +282,74 @@ test('the frontend-verify-rules skill registers with routing metadata and real c
   assert.ok(!/PASSWORD=/.test(body), 'skill body must not contain credential values')
   // 必须强调先调查项目、不要猜路由
   assert.match(body, /不要凭模块名|不要猜/)
+})
+
+test('a failing flow labels its last screenshot as the failure scene, not the final result', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/login`,
+    steps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'expectText', text: '这段文字不存在-xyz' },
+    ],
+    settleMs: 100,
+    timeoutMs: 1500,
+    ...common(),
+  })
+  assert.equal(report.ok, false)
+  const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
+  assert.match(markdown, /失败现场/)
+  assert.ok(!/!\[最终状态\]/.test(markdown), 'a failed flow must not claim to show the final state')
+})
+
+test('every mutating step leaves a settled screenshot, assertions only on failure', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/login`,
+    steps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'click', target: 'role=button[name="登录"]' },
+      { action: 'expectText', text: '已登录' },
+    ],
+    ...common(),
+  })
+  assert.equal(report.ok, true)
+  const mutating = report.steps.filter((step) => ['fill', 'click'].includes(step.action))
+  assert.equal(mutating.length, 2)
+  for (const step of mutating) {
+    assert.ok(step.screenshot, `mutating step ${step.index} (${step.action}) should have a screenshot`)
+    assert.ok(existsSync(step.screenshot), `missing file ${step.screenshot}`)
+    assert.match(basename(step.screenshot), /^step-\d{2}-[a-z]+/)
+  }
+  // 断言成功后不截图（与上一步画面相同，只是噪音）
+  const assertion = report.steps.find((step) => step.action === 'expectText')
+  assert.equal(assertion.screenshot, undefined)
+})
+
+test('a failed assertion still leaves a screenshot', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/login`,
+    steps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'expectText', text: '这段文字不存在-abc' },
+    ],
+    settleMs: 100,
+    timeoutMs: 1500,
+    ...common(),
+  })
+  assert.equal(report.ok, false)
+  const failedStep = report.steps.at(-1)
+  assert.equal(failedStep.ok, false)
+  assert.ok(failedStep.screenshot, 'a failing assertion is exactly when a screenshot matters')
+  assert.match(basename(failedStep.screenshot), /-failed\.png$/)
+})
+
+test('goto accepts a relative url and resolves it against the current page', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/login`,
+    steps: [{ action: 'goto', url: '/api/ok' }],
+    ...common(),
+  })
+  assert.equal(report.ok, true, JSON.stringify(report.steps))
+  assert.ok(report.url.endsWith('/api/ok'), `expected relative goto to resolve, got ${report.url}`)
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {
