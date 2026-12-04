@@ -224,6 +224,14 @@
               "redirectedToLogin": {
                 "type": "boolean",
                 "description": "实际落在了登录页：说明审计会话没有登录态，此时该页的「通过」不可信。"
+              },
+              "docBytes": {
+                "type": "integer",
+                "description": "主文档响应体字节数（拿不到时省略）。用于区分「服务端返回空文档」与「前端渲染白屏」。"
+              },
+              "emptyDocument": {
+                "type": "boolean",
+                "description": "服务端返回的 HTML 几乎为空（HTTP 200 但响应体很小）：通常是路由猜错或缺上下文参数，不是前端脚本问题。"
               }
             },
             "required": [
@@ -244,7 +252,9 @@
               "screenshot",
               "navigationError",
               "finalUrl",
-              "redirectedToLogin"
+              "redirectedToLogin",
+              "docBytes",
+              "emptyDocument"
             ]
           }
         },
