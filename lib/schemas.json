@@ -393,6 +393,13 @@
         "stopOnFailure": {
           "type": "boolean",
           "description": "在第一个失败的步骤停下。默认 true；设为 false 则继续执行所有步骤。"
+        },
+        "setupSteps": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "流程开始前执行的步骤（例如登录），语法与 steps 相同。登录放在这里，steps 只写被测业务操作。"
         }
       },
       "required": [
@@ -495,6 +502,10 @@
         "stepScreenshots": {
           "type": "integer",
           "description": "带截图的步骤数；每步都会留一张，便于定位是哪一步把页面弄坏的。"
+        },
+        "setup": {
+          "type": "object",
+          "description": "前置步骤的执行结果（ok 与逐条明细）。"
         }
       },
       "required": [
@@ -512,7 +523,153 @@
         "failedRequests",
         "httpErrors",
         "omitted",
-        "stepScreenshots"
+        "stepScreenshots",
+        "setup"
+      ]
+    }
+  },
+  "web_query": {
+    "description": "查询页面真实 DOM 结构（只读，不改页面）。用来在写 web_flow 之前确认选择器，避免盲猜：传 selector 看它命中多少、命中什么；传 text 找含该文本的元素并拿到可用选择器；都不传则返回可交互元素轮廓。选择器会跨 iframe 查找。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "要检查的页面地址。相对路径会按 baseUrl 解析。"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "相对路径的基准地址，例如 http://127.0.0.1:5173。"
+        },
+        "selector": {
+          "type": "string",
+          "description": "要试探的 CSS 选择器。例如 [data-type=\"dtable\"] 或 th:has-text(\"ID\")。"
+        },
+        "text": {
+          "type": "string",
+          "description": "要查找的文本（包含匹配）。会返回最深的匹配元素及可直接使用的选择器。"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "最多返回多少条，默认 20。"
+        },
+        "setupSteps": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "查询前执行的步骤（例如登录），语法与 web_flow 的 steps 相同。"
+        },
+        "settleMs": {
+          "type": "integer",
+          "description": "导航后额外等待时间（毫秒）。"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "description": "单次导航超时（毫秒）。"
+        },
+        "channel": {
+          "type": "string",
+          "description": "浏览器通道：chrome、msedge 或留空自动选择。"
+        },
+        "headless": {
+          "type": "boolean",
+          "description": "是否无头运行，默认 true。"
+        },
+        "artifactsDir": {
+          "type": "string",
+          "description": "证据目录，默认 .dsh-tester/test-reports。"
+        }
+      },
+      "required": [
+        "url"
+      ]
+    },
+    "timeoutMs": 120000,
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "导航与前置步骤是否都成功。"
+        },
+        "browser": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "finalUrl": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "docBytes": {
+          "type": "integer",
+          "description": "主文档 DOM 长度；极小说明服务端返回空壳。"
+        },
+        "navigationError": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "description": "selector / text / interactive。"
+        },
+        "frameCount": {
+          "type": "integer",
+          "description": "frame 数量。"
+        },
+        "totalMatches": {
+          "type": "integer",
+          "description": "所有 frame 里的命中总数。"
+        },
+        "matchedFrames": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "有命中的 frame 序号。"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "每个 frame 的 URL、标题、正文字数与命中数。"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "命中的元素：选择器、标签、文本、尺寸、可见性、所属 frame。"
+        },
+        "setup": {
+          "type": "object"
+        },
+        "screenshot": {
+          "type": "string"
+        },
+        "artifactsDir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "browser",
+        "url",
+        "finalUrl",
+        "status",
+        "mode",
+        "frameCount",
+        "totalMatches",
+        "matchedFrames",
+        "frames",
+        "items",
+        "screenshot",
+        "artifactsDir",
+        "setup"
       ]
     }
   }

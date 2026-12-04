@@ -19,8 +19,8 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { artifactDir, auditPages, resolveUrl, runFlow } from './lib/run.js'
-import { auditReportMarkdown, flowReportMarkdown } from './lib/report.js'
+import { artifactDir, auditPages, queryTarget, resolveUrl, runFlow } from './lib/run.js'
+import { auditReportMarkdown, flowReportMarkdown, queryReportMarkdown } from './lib/report.js'
 
 export const name = 'tester-tools'
 
@@ -54,6 +54,15 @@ function workingDirectoryOf(ctx, agent) {
  */
 function renderAudit(value) {
   return [{ type: 'text', text: auditReportMarkdown(value) }]
+}
+
+/**
+ * Render a DOM query report as compact markdown.
+ * @param {object} value the tool result.
+ * @returns {Array<{type: string, text: string}>} one text block.
+ */
+function renderQuery(value) {
+  return [{ type: 'text', text: queryReportMarkdown(value) }]
 }
 
 /**
@@ -151,11 +160,42 @@ export function apply(ctx, config) {
       return runFlow({
         url: resolveUrl(url),
         steps: args.steps,
+        setupSteps: args.setupSteps,
         channel: args.channel ?? settings.channel,
         headless: args.headless ?? settings.headless,
         settleMs: args.settleMs ?? settings.settleMs,
         timeoutMs: args.timeoutMs,
         stopOnFailure: args.stopOnFailure,
+        artifactsDir: artifactDir(settings.artifactsDir, workingDirectoryOf(ctx, exec.agent)),
+        signal: exec.signal,
+      })
+    },
+    isConcurrencySafe: () => true,
+  }))
+
+  const querySchema = SCHEMAS.web_query
+  ctx.effect(() => ctx.tools.register({
+    name: 'web_query',
+    description: querySchema.description,
+    parameters: querySchema.parameters,
+    timeoutMs: querySchema.timeoutMs,
+    output: {
+      schema: querySchema.outputSchema,
+      render: (_args, value) => renderQuery(value),
+    },
+    execute: async (args, exec) => {
+      const raw = requireParam(args.url, 'url')
+      const resolved = args.baseUrl ? resolveUrl(raw, args.baseUrl) : resolveUrl(raw)
+      return queryTarget({
+        url: resolved,
+        selector: args.selector,
+        text: args.text,
+        limit: args.limit,
+        setupSteps: args.setupSteps,
+        channel: args.channel ?? settings.channel,
+        headless: args.headless ?? settings.headless,
+        settleMs: args.settleMs ?? settings.settleMs,
+        timeoutMs: args.timeoutMs,
         artifactsDir: artifactDir(settings.artifactsDir, workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })

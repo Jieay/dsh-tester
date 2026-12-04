@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
+import { auditPages, queryTarget, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl } from '../lib/audit.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
@@ -365,6 +365,62 @@ test('goto accepts a relative url and resolves it against the current page', asy
   })
   assert.equal(report.ok, true, JSON.stringify(report.steps))
   assert.ok(report.url.endsWith('/api/ok'), `expected relative goto to resolve, got ${report.url}`)
+})
+
+test('web_query counts a selector and returns usable selectors', async () => {
+  const report = await queryTarget({
+    url: `${fixture.baseUrl}/dom`,
+    selector: 'th.header-cell',
+    ...common(),
+  })
+  assert.equal(report.ok, true)
+  assert.equal(report.mode, 'selector')
+  assert.equal(report.totalMatches, 2)
+  assert.equal(report.items.length, 2)
+  // 每个结果都要给出可直接放进 target 的候选选择器
+  for (const item of report.items) assert.ok(item.selector.length > 0)
+  assert.ok(report.items.some((item) => item.text === 'ID'))
+})
+
+test('web_query finds elements by text and hands back a selector that re-matches', async () => {
+  const report = await queryTarget({ url: `${fixture.baseUrl}/dom`, text: '新建', ...common() })
+  assert.equal(report.mode, 'text')
+  const hit = report.items.find((item) => item.text === '新建')
+  assert.ok(hit, 'should find the button by text')
+  assert.equal(hit.tag, 'button')
+  // 关键：它返回的选择器必须真的能用——这正是「不再盲猜」的意义
+  const verify = await queryTarget({ url: `${fixture.baseUrl}/dom`, selector: hit.selector, ...common() })
+  assert.ok(verify.totalMatches >= 1, `selector ${hit.selector} should match again`)
+})
+
+test('web_query reports zero matches instead of pretending to succeed', async () => {
+  const report = await queryTarget({
+    url: `${fixture.baseUrl}/dom`,
+    selector: '[data-type="dtable"] .datatable-header-cell',
+    ...common(),
+  })
+  assert.equal(report.totalMatches, 0)
+  assert.equal(report.items.length, 0)
+  const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
+  assert.match(markdown, /没有命中/)
+})
+
+test('web_query searches inside iframes', async () => {
+  const report = await queryTarget({ url: `${fixture.baseUrl}/iframe-shell`, text: 'iframe 里的真实内容', ...common() })
+  assert.ok(report.frameCount > 1, 'shell page should have a child frame')
+  assert.ok(report.totalMatches >= 1, 'text lives in the child frame')
+  assert.ok(report.matchedFrames.length >= 1)
+  const item = report.items[0]
+  assert.ok(item.frame > 0, 'the hit should be reported from the child frame')
+})
+
+test('web_query lists interactive elements when no query is given', async () => {
+  const report = await queryTarget({ url: `${fixture.baseUrl}/dom`, ...common() })
+  assert.equal(report.mode, 'interactive')
+  const tags = new Set(report.items.map((item) => item.tag))
+  assert.ok(tags.has('button'))
+  assert.ok(tags.has('input'))
+  assert.ok(tags.has('th'))
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

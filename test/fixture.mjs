@@ -41,6 +41,19 @@ const ROUTES = {
         })
       </script>`))
   },
+  // 带真实结构（表头、按钮、输入框）的页面，用于 DOM 查询测试。
+  '/dom': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`
+      <div id="app">
+        <table class="grid"><thead><tr>
+          <th class="header-cell" data-col="id">ID</th>
+          <th class="header-cell" data-col="title">标题</th>
+        </tr></thead><tbody><tr><td>1</td><td>一个测试标题</td></tr></tbody></table>
+        <button id="create-btn">新建</button>
+        <input name="keyword" placeholder="搜索">
+      </div>`))
+  },
   '/broken': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`<div id="app"></div><script>undefinedFunction()</script>`))
