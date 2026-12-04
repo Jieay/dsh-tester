@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tester role">
-  <rect x="4" y="8" width="56" height="48" rx="8" fill="none" stroke="currentColor" stroke-width="3"/>
-  <path d="M4 20h56" stroke="currentColor" stroke-width="3"/>
-  <circle cx="12" cy="14" r="2" fill="currentColor"/>
-  <circle cx="20" cy="14" r="2" fill="currentColor"/>
-  <circle cx="28" cy="14" r="2" fill="currentColor"/>
-  <path d="M18 38l6 7 15-17" fill="none" stroke="currentColor" stroke-width="4"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="测试工程师角色">
+  <!-- 显式颜色，不用 currentColor：图标以 <img> 方式加载时 currentColor 会退化成黑色。 -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1f6feb"/>
+  <rect x="10" y="15" width="44" height="34" rx="5" fill="#ffffff"/>
+  <rect x="10" y="15" width="44" height="8" rx="4" fill="#c3d4f2"/>
+  <rect x="10" y="19" width="44" height="4" fill="#c3d4f2"/>
+  <circle cx="15.5" cy="19" r="1.6" fill="#7d95c0"/>
+  <circle cx="20.5" cy="19" r="1.6" fill="#7d95c0"/>
+  <path d="M23 33.5l5.5 5.5L46 21.5" fill="none" stroke="#1f6feb" stroke-width="5.5"
         stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

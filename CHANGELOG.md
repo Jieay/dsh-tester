@@ -5,6 +5,14 @@
 
 ## [未发布]
 
+## [0.1.2] - 2026-12-04
+
+### 修复
+
+- 插件列表不显示图标。原因有两个：`package.json` 缺少顶层 `icon` 字段（插件管理器读的是
+  这个字段，`exports["./icon"]` 不够），且 `icon.svg` 使用 `currentColor`，在以 `<img>`
+  方式加载时会退化成黑色，深色主题下等于隐形。改为显式配色的蓝底白窗加对勾。
+
 ## [0.1.1] - 2026-12-04
 
 首个发布到 npm 的版本。
@@ -30,6 +38,7 @@
 - 浏览器解析优先使用本机已安装的 Google Chrome 或 Microsoft Edge，因此安装本插件不会下载浏览器。
 - 每次运行都会在 `.dsh-tester/` 下留下截图和一份 JSON 证据副本。
 
-[未发布]: https://github.com/Jieay/dsh-tester/compare/v0.1.1...HEAD
+[未发布]: https://github.com/Jieay/dsh-tester/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Jieay/dsh-tester/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Jieay/dsh-tester/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Jieay/dsh-tester/releases/tag/v0.1.0
