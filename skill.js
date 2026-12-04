@@ -17,6 +17,7 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 export const name = 'tester-verify-skill'
 
@@ -27,6 +28,9 @@ export const SKILL_NAME = 'frontend-verify-rules'
 
 /** 正文文件路径：相对于本模块，打包后仍在包内。 */
 const CONTENT_URL = new URL('./skills/frontend-verify-rules.md', import.meta.url)
+
+/** 正文所在目录，作为技能相对资源的基准。 */
+const RESOURCE_DIR = fileURLToPath(new URL('./skills/', import.meta.url))
 
 /** 路由描述：模型据此判断何时加载，必须写清「什么情况下用」。 */
 const DESCRIPTION = '为当前项目检查并补写 AGENTS.md 里的前端验证约定：改完前端必须用真实浏览器'
@@ -55,6 +59,11 @@ export function apply(ctx) {
     name: SKILL_NAME,
     description: DESCRIPTION,
     whenToUse: WHEN_TO_USE,
+    // `source` 是必填项：`SkillRegistration` 只省略了 invocation 与 provider。
+    // 它是字符串 union（'project-dsh' | 'runtime' | 'bundled' | …），漏掉会让读取时报
+    // `loaded skill source must be a string`。
+    source: 'bundled',
+    resourceBase: { kind: 'directory', path: RESOURCE_DIR },
     content: readContent(),
   }), 'tester frontend-verify-rules skill')
 }

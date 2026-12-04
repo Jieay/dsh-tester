@@ -268,6 +268,10 @@ test('the frontend-verify-rules skill registers with routing metadata and real c
   assert.match(registered.description, /AGENTS\.md/)
   assert.match(registered.description, /真实浏览器/)
   assert.ok(registered.whenToUse.length > 0)
+  // source 必填且必须是字符串：漏掉会让 skill 工具读取时抛 "source must be a string"
+  assert.equal(typeof registered.source, 'string')
+  assert.equal(registered.source, 'bundled')
+  assert.equal(registered.resourceBase.kind, 'directory')
   // 正文是教程，必须覆盖四条硬性判定，且不能把密码写进规则
   const body = registered.content
   assert.match(body, /curl/)
