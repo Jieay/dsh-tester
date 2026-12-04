@@ -52,6 +52,12 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    # `secrets` is not an allowed context inside `if:` — using it there makes the
+    # whole workflow file invalid (it runs zero jobs). A job-level env may read
+    # `secrets` and IS visible to step `if:` conditions, so publish readiness is
+    # computed once here and every step decides on that flag.
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -71,18 +77,14 @@ jobs:
       - name: Verify before publishing
         run: pnpm check
 
-      # Publishes only when the NPM_TOKEN secret exists, so a tag pushed from a
-      # fork or without credentials does not fail the workflow. The condition
-      # reads `secrets`, not the step's own `env`: a step-level env is applied
-      # after `if` is evaluated, so an env-based check would always be false.
       - name: Publish to npm
-        if: ${{ secrets.NPM_TOKEN != '' }}
+        if: ${{ env.HAS_NPM_TOKEN == 'true' }}
         run: npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Notice when NPM_TOKEN is absent
-        if: ${{ secrets.NPM_TOKEN == '' }}
+        if: ${{ env.HAS_NPM_TOKEN != 'true' }}
         run: |
           echo "::notice::NPM_TOKEN is not configured, so npm publish was skipped."
           echo "::notice::Publish locally with: npm publish --access public"
