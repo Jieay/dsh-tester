@@ -52,6 +52,9 @@ web_flow({
 
 失败时自动截图并保留当时的页面证据，不会因为一步失败就丢掉整个报告。
 
+iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_flow` 的选择器会跨 frame 查找，
+`expectText` 不带 target 时汇总所有 frame 的文本。但**跨域 iframe** 仍不可操作（浏览器安全限制）。
+
 选择器说明：`target` 就是 Playwright 选择器，`#id`、`.class`、`role=button[name="登录"]`、
 `button:has-text("登录")` 都可以。注意 `text=登录` 可能命中标题而不是按钮，点击类操作优先用
 `role=` 或 `:has-text()`。

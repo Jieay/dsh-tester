@@ -166,6 +166,24 @@ test('audit flags a page that lands on the login form instead of passing', async
   assert.equal(report.ok, false)
 })
 
+test('flow can click and assert inside an iframe', async () => {
+  // 服务端渲染应用把正文放在 iframe 里，Playwright 的 page.locator 不会进 frame，
+  // 没有跨 frame 回退时这里必然超时。
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/iframe-shell`,
+    settleMs: 300,
+    timeoutMs: 5000,
+    steps: [
+      { action: 'click', target: '#inner-action' },
+      { action: 'expectText', text: 'iframe 内点击生效' },
+    ],
+    ...common(),
+  })
+  assert.equal(report.ok, true, JSON.stringify(report.steps))
+  assert.equal(report.failed, 0)
+  assert.equal(report.steps.length, 2)
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

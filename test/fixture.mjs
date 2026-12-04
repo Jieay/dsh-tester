@@ -61,7 +61,10 @@ const ROUTES = {
   },
   '/iframe-inner': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-    response.end(html(`<div id="app"><h1>iframe 里的真实内容</h1><p>这一段文字只存在于子 frame 中，顶层文档看不到。</p></div>`))
+    response.end(html(`<div id="app"><h1>iframe 里的真实内容</h1>
+      <p>这一段文字只存在于子 frame 中，顶层文档看不到。</p>
+      <button id="inner-action" onclick="document.getElementById('inner-result').textContent='iframe 内点击生效'">执行</button>
+      <p id="inner-result"></p></div>`))
   },
   // 需要登录的页面：没有会话就 302 回登录页（模拟审计时登录态失效）。
   '/protected': (response) => {
