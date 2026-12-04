@@ -63,6 +63,7 @@ function renderAudit(value) {
     if (page.pageErrors.length) problems.push(`未捕获异常 ${page.pageErrors.length}`)
     if (page.httpErrors.length) problems.push(`HTTP 错误 ${page.httpErrors.length}`)
     if (page.navigationError) problems.push('导航失败')
+    if (page.redirectedToLogin) problems.push('跳到登录页（会话未登录）')
     if (page.consoleErrors.length) problems.push(`console.error ${page.consoleErrors.length}`)
     lines.push(`| ${page.url} | ${page.status} | ${page.ok ? '通过' : '失败'} | ${problems.join('；') || '—'} |`)
   }
@@ -75,6 +76,10 @@ function renderAudit(value) {
       if (page.whiteScreen) lines.push('- 判定白屏：页面没有可见内容，通常是脚本报错或根组件未挂载')
       if (page.errorOverlay) lines.push(`- 框架错误覆盖层：${page.errorOverlay}`)
       if (page.navigationError) lines.push(`- 导航失败：${page.navigationError}`)
+      if (page.redirectedToLogin) {
+        lines.push(`- **落在登录页**：实际 URL 是 ${page.finalUrl}`)
+        lines.push('  → 这页的检查结果不可信：审计会话没有登录态，测到的是登录页而不是业务页。请检查 setupSteps 是否真的等到了登录完成。')
+      }
       for (const error of page.pageErrors) lines.push(`- 未捕获异常：${error}`)
       for (const error of page.httpErrors) lines.push(`- HTTP：${error}`)
       for (const error of page.failedRequests) lines.push(`- 请求失败：${error}`)

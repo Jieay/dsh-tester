@@ -1,6 +1,6 @@
 {
   "web_audit": {
-    "description": "在真实 Chromium 浏览器里打开一组页面，报告它们究竟能不能用：渲染结果、console 报错、未捕获异常、失败请求、HTTP ≥ 400 响应，以及逐页截图。适合在构建或部署之后用来抓「接口正常但页面坏了」。传 `setupSteps` 可只登录一次，之后在同一浏览器会话里审计需要登录的页面。",
+    "description": "在真实 Chromium 浏览器里打开一组页面，报告它们究竟能不能用：渲染结果、console 报错、未捕获异常、失败请求、HTTP ≥ 400 响应，以及逐页截图。适合在构建或部署之后用来抓「接口正常但页面坏了」。传 `setupSteps` 可只登录一次，之后在同一浏览器会话里审计需要登录的页面。 setupSteps 必须以一条真实验证结尾（如 expectUrl 或 expectVisible 指向登录后的页面）；只写 waitFor 任何元素都可能立即通过，导致审计在未登录状态下跑、把登录页当业务页报「通过」。",
     "timeoutMs": 300000,
     "parameters": {
       "type": "object",
@@ -216,6 +216,14 @@
               "frameCount": {
                 "type": "integer",
                 "description": "页面里的子 frame 数量；正文在 iframe 里的应用此项大于 0。"
+              },
+              "finalUrl": {
+                "type": "string",
+                "description": "导航结束后的实际 URL。与请求地址不同说明发生了跳转。"
+              },
+              "redirectedToLogin": {
+                "type": "boolean",
+                "description": "实际落在了登录页：说明审计会话没有登录态，此时该页的「通过」不可信。"
               }
             },
             "required": [
@@ -234,7 +242,9 @@
               "httpErrors",
               "omitted",
               "screenshot",
-              "navigationError"
+              "navigationError",
+              "finalUrl",
+              "redirectedToLogin"
             ]
           }
         },

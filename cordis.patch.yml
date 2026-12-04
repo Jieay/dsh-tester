@@ -64,6 +64,9 @@
 
                 ## 工具纪律
                 - web_audit：传 baseUrl + 相对路径数组；需要登录时先传 setupSteps 登录，之后的审计复用同一浏览器会话。
+                  **setupSteps 的最后一步必须是真实验证**（如 `expectUrl` 指向登录后的地址，或 `expectVisible` 指向只有登录后才有的元素）。
+                  只写 `waitFor` 任何元素（尤其 `body`）会立即通过，导致审计在未登录状态下跑、把登录页当业务页报「通过」。
+                - 报告里如果出现「跳到登录页」，说明本次审计无效，必须修正 setupSteps 后重跑。
                 - web_flow：steps 按顺序执行。点击用 role=button[name="登录"] 或 button:has-text("登录")；不要用 text=登录，它可能命中标题而不是按钮。
                 - 断言优先等元素（expectVisible / expectText 会轮询），不要用固定 wait 猜时间。
                 - 报告必须给出截图路径，便于人工复核。

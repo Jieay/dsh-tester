@@ -15,6 +15,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
+import { looksLikeLoginUrl } from '../lib/audit.js'
 import { startFixture } from './fixture.mjs'
 
 /** Options shared by every call, so the suite stays fast and deterministic. */
@@ -152,6 +153,31 @@ test('screenshots do not collide when pages differ only by query string', async 
   assert.equal(report.pages.length, 2)
   for (const shot of shots) assert.ok(existsSync(shot), `expected a screenshot at ${shot}`)
   assert.notEqual(shots[0], shots[1], 'two pages must not share one screenshot path')
+})
+
+test('audit flags a page that lands on the login form instead of passing', async () => {
+  // 登录态失效时页面会跳到登录页；此时「HTTP 200 + 无报错」不等于业务页正常，
+  // 必须判失败并指出实际 URL，否则会给出假通过。
+  const report = await auditPages({ urls: [`${fixture.baseUrl}/protected`], ...common() })
+  const [page] = report.pages
+  assert.equal(page.redirectedToLogin, true, 'expected the redirect to be detected')
+  assert.match(page.finalUrl, /\/login$/)
+  assert.equal(page.ok, false, 'a login page must not be reported as a passing business page')
+  assert.equal(report.ok, false)
+})
+
+test('looksLikeLoginUrl recognises login entry points', () => {
+  for (const url of [
+    'http://x/index.php?m=user&f=login',
+    'https://app.example.com/login',
+    'https://app.example.com/signin',
+    'https://sso.example.com/passport/auth',
+  ]) assert.equal(looksLikeLoginUrl(url), true, `expected login: ${url}`)
+  for (const url of [
+    'http://x/index.php?m=bug&f=browse',
+    'https://app.example.com/dashboard',
+    'https://app.example.com/orders/login-history',
+  ]) assert.equal(looksLikeLoginUrl(url), false, `expected not login: ${url}`)
 })
 
 test('relative urls resolve against baseUrl, and refuse without one', () => {

@@ -63,6 +63,11 @@ const ROUTES = {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`<div id="app"><h1>iframe 里的真实内容</h1><p>这一段文字只存在于子 frame 中，顶层文档看不到。</p></div>`))
   },
+  // 需要登录的页面：没有会话就 302 回登录页（模拟审计时登录态失效）。
+  '/protected': (response) => {
+    response.writeHead(302, { location: '/login' })
+    response.end('')
+  },
   '/login': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`
