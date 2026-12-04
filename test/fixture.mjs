@@ -51,6 +51,8 @@ const ROUTES = {
           <th class="header-cell" data-col="title">标题</th>
         </tr></thead><tbody><tr><td>1</td><td>一个测试标题</td></tr></tbody></table>
         <button id="create-btn">新建</button>
+        <button class="dup">重复</button>
+        <button class="dup">重复</button>
         <input name="keyword" placeholder="搜索">
       </div>`))
   },

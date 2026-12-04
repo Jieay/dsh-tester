@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { auditPages, queryTarget, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl } from '../lib/audit.js'
+import { queryReportMarkdown } from '../lib/report.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
@@ -421,6 +422,34 @@ test('web_query lists interactive elements when no query is given', async () => 
   assert.ok(tags.has('button'))
   assert.ok(tags.has('input'))
   assert.ok(tags.has('th'))
+})
+
+test('web_query warns when a returned selector is not unique', async () => {
+  // 「选择器不唯一」会导致复用时点错元素（实测点错链接、页面跳走），必须在报告里显性提示。
+  const report = await queryTarget({ url: `${fixture.baseUrl}/dom`, text: 'ID', ...common() })
+  const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
+  assert.match(markdown, /\| 唯一 \|/, 'report should carry a uniqueness column')
+  assert.match(markdown, /「唯一」列不是/, 'report should explain how to read the uniqueness column')
+
+  // 同名多个元素时，工具应尽量各自生成「唯一」选择器（这才是防止点错的正解）
+  const dup = await queryTarget({ url: `${fixture.baseUrl}/dom`, text: '重复', ...common() })
+  assert.equal(dup.totalMatches, 2)
+  for (const item of dup.items) {
+    assert.equal(item.selectorMatches, 1, `每个命中都应拿到唯一选择器，实际 ${item.selector} -> ${item.selectorMatches}`)
+  }
+  // 无法生成唯一选择器时，渲染层必须显性警告——用构造数据直接验证渲染分支
+  const synthetic = {
+    ok: true, browser: 'chrome', url: 'http://x/y', finalUrl: 'http://x/y', status: 200,
+    mode: 'text', frameCount: 1, totalMatches: 2, matchedFrames: [0],
+    frames: [{ index: 0, url: 'http://x/y', title: 't', textLength: 10, count: 2 }],
+    items: [
+      { frame: 0, tag: 'button', selector: 'button', selectorMatches: 2, text: '重复', rect: [0, 0, 10, 10], visible: true },
+    ],
+    setup: { ok: true, detail: 'no setup steps' }, screenshot: '', artifactsDir: '/tmp',
+  }
+  const syntheticMarkdown = queryReportMarkdown(synthetic, { inFolder: true })
+  assert.ok(syntheticMarkdown.includes('不唯一'), 'ambiguous selectors must be flagged')
+  assert.match(syntheticMarkdown, /2 处/)
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {
