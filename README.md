@@ -139,6 +139,22 @@ pnpm test     # 启动本地夹具服务，在真实浏览器里跑这两个工�
    的情况非常常见——HTTP 状态码不能证明前端可用。只读取证可以用 HTTP 请求，但不能据此得结论。
 2. **每次前端测试必须留截图。** 这是判断「页面到底长什么样」的唯一可靠证据。
 
+### 真实项目冒烟脚本
+
+仓库里带了一个针对禅道的回归脚本，用来在真实系统上验证插件本身：
+
+```bash
+ZENTAO_ACCOUNT=xiaoming ZENTAO_PASSWORD=*** pnpm smoke:zentao
+```
+
+它会用真实浏览器登录 → **从左侧导航自动发现页面**（不猜 URL）→ 全量审计 →
+打印每个页面的结论，并在 `.dsh-tester/test-reports/<时间>_audit/` 留下截图、`audit.json` 和 `report.md`。
+全部通过退出码为 0，有失败页面为 1，登录失败为 2，可以直接接进 CI 或本地回归。
+
+可选环境变量：`ZENTAO_BASE`（站点地址）、`ZENTAO_LIMIT`（最多审几页）、`ZENTAO_CHANNEL`（浏览器通道）。
+
+凭据只从环境变量读取，不写进任何文件。
+
 ### 两条必须知道的约束
 
 1. **插件不导入任何 `@deepseek-ai/*`。** 以 `link:` 方式安装的工作区 bundle，Node 会按真实路径解析，`@deepseek-ai/*` 无法解析，激活时报 `tester-tools ...: never started`。工具 schema 因此预编译在 `lib/schemas.json`，改动时直接维护这个文件，不要指望运行时 `import`。

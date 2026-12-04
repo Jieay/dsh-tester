@@ -5,6 +5,25 @@
 
 ## [未发布]
 
+## [0.1.9] - 2026-12-04
+
+### 新增
+
+- `scripts/smoke-zentao.mjs`（`pnpm smoke:zentao`）：真实系统回归脚本。用真实浏览器登录后
+  **从导航菜单自动发现页面**（不再靠猜 URL），全量审计并留下截图、`audit.json`、`report.md`；
+  退出码 0/1/2 分别表示全通过、有失败页、登录或发现问题本身失败。凭据只从环境变量读取。
+  该脚本只在仓库里，不随 npm 包发布。
+
+### 修复
+
+- `auditPages` / `runFlow` 省略 `artifactsDir` 时不再抛出
+  `TypeError: The "path" argument must be of type string`，改为回落到插件默认证据目录。
+
+### 变更
+
+- `pnpm check` 改为自动收集 `lib/*.js` 与 `scripts/*.mjs`，不再手写文件清单
+  （此前新增 `lib/report.js` 时被漏掉）。
+
 ## [0.1.8] - 2026-12-04
 
 ### 修复

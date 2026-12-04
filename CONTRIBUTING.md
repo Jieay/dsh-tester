@@ -41,6 +41,20 @@ pnpm test    # 针对本地夹具应用的真实浏览器测试
 每次推送和每个 PR 都会跑 `pnpm check` 和 `pnpm test`，矩阵是 Node 20 与 22、Linux 与 macOS。
 改动行为的 PR 应该带上 `test/` 里能失败的测试——即改动前失败、改动后通过。
 
+### 改动渲染/交互相关逻辑后，跑一次真实项目冒烟
+
+`test/` 里的夹具覆盖了白屏、接口 500、登录、iframe、登录态失效等场景，
+但它测不出「真实系统里正文在 iframe、路由靠 query、登录后被重定向」这类组合问题。
+
+改动 `lib/audit.js`（渲染判定）、`lib/flow.js`（交互）、`lib/report.js`（报告）后，建议跑：
+
+```bash
+ZENTAO_ACCOUNT=<测试账号> ZENTAO_PASSWORD=<密码> pnpm smoke:zentao
+```
+
+历史上三个高危缺陷（iframe 正文不计入、截图互相覆盖、登录态失效仍报通过）都是这么发现的，
+夹具测试当时全绿。
+
 ### 两条必须遵守的约束
 
 1. **不要从 `@deepseek-ai/*` 导入任何东西。** 以 `link:` 方式从工作区安装的 bundle，
