@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
 import { looksLikeLoginUrl } from '../lib/audit.js'
+import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
 /** Options shared by every call, so the suite stays fast and deterministic. */
@@ -182,6 +183,15 @@ test('flow can click and assert inside an iframe', async () => {
   assert.equal(report.ok, true, JSON.stringify(report.steps))
   assert.equal(report.failed, 0)
   assert.equal(report.steps.length, 2)
+})
+
+test('evidence lives under .dsh-tester/test-reports by default', () => {
+  // 插件在项目里只占一个 .dsh-tester/ 目录，截图与文档报告都归类在里面。
+  assert.equal(DEFAULT_ARTIFACTS_DIR, '.dsh-tester/test-reports')
+  assert.equal(artifactDir(undefined, '/proj'), '/proj/.dsh-tester/test-reports')
+  assert.equal(artifactDir('  ', '/proj'), '/proj/.dsh-tester/test-reports')
+  // 显式配置仍然优先，方便把产物放到别处
+  assert.equal(artifactDir('out/evidence', '/proj'), '/proj/out/evidence')
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

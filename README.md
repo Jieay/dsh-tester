@@ -68,14 +68,19 @@ HTTP ≥ 400 的响应、截图路径，以及被截断的证据条数。
 > 审计会在未登录状态下跑完，把登录页当业务页报「通过」。用 `expectUrl` 指向登录后的地址最稳妥；
 > 一旦报告里出现「跳到登录页」，说明这次审计无效。`web_flow` 返回每一步的通过/失败，加上同样的页面证据和失败截图。
 
-每次测试都会在项目目录下新建一个带时间戳的文件夹，互不覆盖：
+插件在**项目根目录**下只占用一个 `.dsh-tester/` 文件夹，所有产物按类型归类，不会把项目目录搅乱：
 
 ```text
-test-reports/
-└── 2026-12-04_12-42-33_audit/
-    ├── 192.168.192.25_index.php_m_my_f_index_98db71.png
-    ├── 192.168.192.25_index.php_m_bug_f_browse_c00e25.png
-    └── audit.json
+<项目目录>/
+└── .dsh-tester/
+    └── test-reports/
+        ├── 2026-12-04_13-44-20_audit/
+        │   ├── 192.168.192.25_index.php_m_my_f_index_98db71.png
+        │   ├── 192.168.192.25_index.php_m_bug_f_browse_c00e25.png
+        │   └── audit.json
+        └── 2026-12-04_13-45-01_flow/
+            ├── final.png
+            └── flow.json
 ```
 
 文件夹名是「本地开始时间 + 测试类型」，截图文件名包含该页面的完整路由（含 query），所以
@@ -98,7 +103,7 @@ test-reports/
 
 | 配置 | 默认 | 含义 |
 | --- | --- | --- |
-| `artifactsDir` | `test-reports` | 证据目录，相对会话工作目录，每次运行在其下建时间戳子目录 |
+| `artifactsDir` | `.dsh-tester/test-reports` | 证据根目录，相对会话工作目录；每次运行在其下建时间戳子目录 |
 | `channel` | 自动 | 优先使用的浏览器通道：`chrome`、`chrome-beta`、`msedge`、`chromium` |
 | `headless` | `true` | 无头运行；设为 `false` 可以看它真的在点页面 |
 | `settleMs` | `1200` | 每次导航后等待客户端渲染的静默期 |

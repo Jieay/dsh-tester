@@ -75,8 +75,18 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 
 ## 产物位置
 
-截图和 JSON 证据写到会话工作目录下的 `test-reports/<日期>_<时间>_<audit|flow>/`，
-每次运行一个独立文件夹，不会覆盖历史结果。截图文件名包含完整路由（含 query），
+插件在项目根目录下只创建一个 `.dsh-tester/` 目录，按用途分类存放：
+
+```text
+.dsh-tester/
+└── test-reports/
+    └── <日期>_<时间>_<audit|flow>/
+        ├── <host>_<path>_<query>_<hash>.png   每页一张截图
+        └── audit.json                         结构化证据
+```
+
+每次运行一个独立文件夹，不会覆盖历史结果。`.dsh-tester/` 下后续还会放文档类报告，
+所以建议把它整体加入 `.gitignore`（本插件的 `.gitignore` 模板已默认包含）。截图文件名包含完整路由（含 query），
 同名路径的页面不会互相覆盖。
 每份报告末尾都会给出证据目录的绝对路径。
 
@@ -92,7 +102,7 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 
 | 配置 | 默认 | 说明 |
 | --- | --- | --- |
-| `artifactsDir` | `test-reports` | 证据目录，相对会话工作目录 |
+| `artifactsDir` | `.dsh-tester/test-reports` | 证据根目录，相对会话工作目录 |
 | `channel` | 自动 | 优先使用的浏览器通道，如 `chrome`、`msedge`、`chromium` |
 | `headless` | `true` | 无头运行；想看它真的在点页面就设为 `false` |
 | `settleMs` | `1200` | 每次导航后等待客户端渲染的静默期 |

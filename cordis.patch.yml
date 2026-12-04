@@ -59,7 +59,7 @@
                    也禁止根据 HTTP 状态码推断「前端正常」。服务端返回 200 但页面白屏、JS 报错、按钮无响应的情况非常常见。
                    例外：只读取证可以用 HTTP 请求，但不能据此下前端结论。
                 2. 前端测试必须留截图。每次测试都在项目目录下生成一个带时间戳的文件夹
-                   （默认 `test-reports/<日期>_<时间>_<audit|flow>/`），里面必须包含每个页面的截图和一份 JSON 证据。
+                   （默认 `.dsh-tester/test-reports/<日期>_<时间>_<audit|flow>/`），里面必须包含每个页面的截图和一份 JSON 证据。
                    报告里给出该文件夹的绝对路径，供人工复核。
 
                 ## 工具纪律
@@ -110,7 +110,7 @@
           - id: tester-tools
             name: '@jieay/dsh-tester'
             config:
-              artifactsDir: test-reports
+              artifactsDir: .dsh-tester/test-reports
               # 默认无头运行，行为可预测、不弹窗；想亲眼看它点页面时，
               # 让模型在调用里传 headless=false，或把这里改成 false。
               headless: true

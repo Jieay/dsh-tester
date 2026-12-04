@@ -1,8 +1,7 @@
 # Dependencies
 node_modules/
 
-# Tool output: screenshots and JSON evidence from test runs
-test-reports/
+# 插件在本项目里的全部产物：截图、JSON 证据，以及以后的文档报告
 .dsh-tester/
 
 # Logs and OS noise
