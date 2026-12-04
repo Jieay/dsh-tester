@@ -81,11 +81,13 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 .dsh-tester/
 └── test-reports/
     └── <日期>_<时间>_<audit|flow>/
-        ├── <host>_<path>_<query>_<hash>.png   每页一张截图
-        └── audit.json                         结构化证据
+        ├── report.md                          可直接阅读的报告（内嵌截图）
+        ├── audit.json                         完整结构化证据
+        └── <host>_<path>_<query>_<hash>.png   每页一张截图
 ```
 
-每次运行一个独立文件夹，不会覆盖历史结果。`.dsh-tester/` 下后续还会放文档类报告，
+每次运行一个独立文件夹，不会覆盖历史结果。`report.md` 里的截图使用相对路径，
+所以整个文件夹可以单独移动、归档或提交进工单，不会失效。`.dsh-tester/` 下后续还会放文档类报告，
 所以建议把它整体加入 `.gitignore`（本插件的 `.gitignore` 模板已默认包含）。截图文件名包含完整路由（含 query），
 同名路径的页面不会互相覆盖。
 每份报告末尾都会给出证据目录的绝对路径。

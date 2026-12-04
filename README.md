@@ -75,16 +75,22 @@ HTTP ≥ 400 的响应、截图路径，以及被截断的证据条数。
 └── .dsh-tester/
     └── test-reports/
         ├── 2026-12-04_13-44-20_audit/
+        │   ├── report.md                          ← 可直接阅读的报告
+        │   ├── audit.json                         ← 完整结构化证据
         │   ├── 192.168.192.25_index.php_m_my_f_index_98db71.png
-        │   ├── 192.168.192.25_index.php_m_bug_f_browse_c00e25.png
-        │   └── audit.json
+        │   └── 192.168.192.25_index.php_m_qa_f_index_505bfd.png
         └── 2026-12-04_13-45-01_flow/
-            ├── final.png
-            └── flow.json
+            ├── report.md
+            ├── flow.json
+            └── final.png
 ```
 
 文件夹名是「本地开始时间 + 测试类型」，截图文件名包含该页面的完整路由（含 query），所以
 `index.php?m=my&f=index` 和 `index.php?m=bug&f=browse` 不会互相覆盖。
+
+**每次运行都会写一份 `report.md`**：结论表格、失败页面证据、以及内嵌的截图（相对路径，
+在 VSCode、Typora 或代码托管页面上可以直接预览）。不打开 DSH 也能翻历史报告，
+需要归档时把某个文件夹整个提交或附到工单里即可。
 
 ## 浏览器依赖
 

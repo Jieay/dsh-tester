@@ -11,7 +11,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
@@ -183,6 +183,36 @@ test('flow can click and assert inside an iframe', async () => {
   assert.equal(report.ok, true, JSON.stringify(report.steps))
   assert.equal(report.failed, 0)
   assert.equal(report.steps.length, 2)
+})
+
+test('a run writes report.md next to the evidence, with relative screenshots', async () => {
+  const mode = common()
+  const report = await auditPages({ urls: [`${fixture.baseUrl}/ok`, `${fixture.baseUrl}/broken`], ...mode })
+  const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
+  assert.match(markdown, /^# 页面审计：/m)
+  assert.match(markdown, /- 时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/)
+  assert.match(markdown, /\| 页面 \| 状态 \| 结果 \| 关键证据 \| 截图 \|/)
+  // 截图必须是相对文件名，报告才能独立搬动或在代码托管上预览
+  assert.match(markdown, /\[查看\]\([^/)]+\.png\)/)
+  assert.ok(!markdown.includes(report.artifactsDir), 'report.md must not embed absolute artifact paths')
+  // 失败页应有截图内嵌
+  assert.match(markdown, /!\[[^\]]*\]\([^/)]+\.png\)/)
+})
+
+test('a flow run also writes report.md', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/login`,
+    steps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'click', target: 'role=button[name="登录"]' },
+      { action: 'expectText', text: '已登录' },
+    ],
+    ...common(),
+  })
+  const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
+  assert.match(markdown, /^# 流程测试：通过/m)
+  assert.match(markdown, /\| # \| 动作 \| 结果 \| 说明 \|/)
+  assert.match(markdown, /!\[最终截图\]\(final\.png\)/)
 })
 
 test('evidence lives under .dsh-tester/test-reports by default', () => {
