@@ -250,6 +250,21 @@ test('capture trusts a screenshot file that was written before the error', async
   assert.equal(second, first, 'existing file must be returned instead of an empty result')
 })
 
+test('the host prompt rule tells the lead how to name delegated testers', async () => {
+  const mod = await import('../usage.js')
+  let registered = null
+  mod.apply({
+    systemPrompt: { section: (section) => { registered = section; return () => {} } },
+    effect: (fn) => { assert.equal(typeof fn(), 'function') },
+  })
+  assert.ok(registered, 'usage plugin must register a prompt section')
+  // 子代理默认叫 agent-N 分不清用途；规则要让主 agent 传有意义的 name
+  assert.match(registered.text, /tester-login/)
+  assert.match(registered.text, /DUPLICATE_AGENT_NAME/)
+  assert.equal(registered.name, 'tester-usage')
+  assert.equal(typeof registered.order, 'number')
+})
+
 test('the frontend-verify-rules skill registers with routing metadata and real content', async () => {
   const mod = await import('../skill.js')
   assert.equal(mod.name, 'tester-verify-skill')
