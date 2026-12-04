@@ -1,38 +1,38 @@
 ---
-name: Bug report
-about: Something in the tester tools or the role behaves wrongly
+name: Bug 报告
+about: 测试工具或角色行为不正确
 title: ''
 labels: bug
 assignees: ''
 ---
 
-## What happened
+## 发生了什么
 
-<!-- What you expected, and what actually happened. -->
+<!-- 你期望什么，实际发生了什么。 -->
 
-## How to reproduce
+## 如何复现
 
 ```
-<!-- The exact tool call or the words you used, for example:
+<!-- 你执行的完整工具调用，或你原话怎么说，例如：
 web_audit({ baseUrl: 'http://127.0.0.1:5173', urls: ['/orders'], settleMs: 1200 })
 -->
 ```
 
-## Tool result
+## 工具结果
 
-<!-- Paste the tool result verbatim. It carries the evidence: page status,
-console errors, page errors, HTTP errors, and screenshot paths. -->
+<!-- 把工具结果原样贴过来。它带着证据：页面状态、console 报错、
+页面异常、HTTP 错误、截图路径。 -->
 
 ```
 ```
 
-## Environment
+## 环境
 
-- DSH version (`dsh --version`):
-- OS:
-- Browser channel used (the result names it, for example `chrome`):
-- `playwright-core` version (`node -p "require('playwright-core/package.json').version"` in the plugin directory):
+- DSH 版本（`dsh --version`）：
+- 操作系统：
+- 使用的浏览器通道（结果里会写，例如 `chrome`）：
+- `playwright-core` 版本（在插件目录执行 `node -p "require('playwright-core/package.json').version"`）：
 
-## Anything else
+## 其他信息
 
-<!-- Screenshots you can share, whether the page works when you open it manually, etc. -->
+<!-- 可以分享的截图、手动打开该页面时是否正常，等等。 -->

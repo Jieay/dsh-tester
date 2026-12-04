@@ -1,45 +1,41 @@
-# Security Policy
+# 安全政策
 
-## Reporting a vulnerability
+## 报告漏洞
 
-Please do **not** open a public issue for a security problem.
+发现安全问题时，请**不要**开公开 Issue。
 
-Use GitHub's [private vulnerability reporting](../../security/advisories/new) if it is available
-for this repository, or contact the maintainer directly. Include:
+如果本仓库启用了 GitHub 的[私密漏洞报告](../../security/advisories/new)，请走该入口；
+否则直接联系维护者。请在报告中说明：
 
-1. what the issue is and where it lives,
-2. the steps to reproduce it,
-3. the impact you believe it has.
+1. 问题是什么、位于哪里；
+2. 复现步骤；
+3. 你认为的影响范围。
 
-You can expect an initial reply within about a week. Once a fix is ready it ships in a patch
-release, and the report is credited in the release notes unless you prefer otherwise.
+一般会在一周内给出首次回复。修复完成后会随补丁版本发布，除你要求匿名外，会在发布说明里致谢。
 
-## Scope
+## 范围
 
-This plugin runs browser automation in the same process as DeepSeek Harness and writes files to
-the session working directory, so these count as security-relevant:
+本插件与 DeepSeek Harness 在同一进程内运行浏览器自动化，并会往会话工作目录写文件，
+因此以下情况都算安全相关：
 
-- anything that lets a **page under test** read or write outside the artifacts directory,
-- anything that lets a page escape the browser sandbox through how this plugin launches it,
-- command or path injection through tool arguments,
-- writing credentials, cookies, or storage state into evidence files.
+- 被测页面能读写证据目录**之外**的内容；
+- 被测页面能借本插件启动浏览器的方式逃出浏览器沙箱；
+- 通过工具参数造成命令注入或路径注入；
+- 把凭据、Cookie 或登录状态写进证据文件。
 
-## What this plugin does with your data
+## 本插件如何处理你的数据
 
-- It launches a browser and visits the URLs you or the agent give it. Those pages can see whatever
-  a normal browser session for that URL would see.
-- Screenshots and a JSON evidence sidecar are written to `.dsh-tester/` under the session working
-  directory. **Screenshots contain whatever was on screen**, which can include personal data from
-  the app under test. Review them before committing or sharing.
-- It does not send evidence anywhere. There is no telemetry and no network call except to the
-  pages being tested.
-- It does not store credentials. Login is expressed as steps (`setupSteps`), and the resulting
-  browser session lives only for that one call.
+- 它会启动浏览器并访问你或 Agent 指定的 URL。这些页面能看到的内容，与普通浏览器访问该 URL
+  时能看到的相同。
+- 截图和一份 JSON 证据副本写到会话工作目录下的 `.dsh-tester/`。
+  **截图会包含当时屏幕上的一切**，其中可能有被测系统的个人信息。提交或分享前请先复核。
+- 它不把证据发送到任何地方。没有遥测，除被测页面外没有任何网络请求。
+- 它不保存凭据。登录以步骤形式表达（`setupSteps`），得到的浏览器会话只存在于当次调用内。
 
-## Supported versions
+## 支持的版本
 
-Fixes go to the latest release line. Older minor versions are not patched separately.
+修复只落在最新发布线上，旧的小版本不单独打补丁。
 
-| Version | Supported |
+| 版本 | 是否支持 |
 | --- | --- |
 | 0.1.x | ✅ |

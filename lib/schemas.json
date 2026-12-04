@@ -1,24 +1,24 @@
 {
   "web_audit": {
-    "description": "Open pages in a real Chromium browser and report whether they actually work: render result, console errors, uncaught exceptions, failed requests, and HTTP >= 400 responses, plus a screenshot per page. Use it after a build or deploy to catch \"the API is fine but the page is broken\". Pass `setupSteps` to log in once and audit authenticated pages in the same browser session.",
+    "description": "在真实 Chromium 浏览器里打开一组页面，报告它们究竟能不能用：渲染结果、console 报错、未捕获异常、失败请求、HTTP ≥ 400 响应，以及逐页截图。适合在构建或部署之后用来抓「接口正常但页面坏了」。传 `setupSteps` 可只登录一次，之后在同一浏览器会话里审计需要登录的页面。",
     "timeoutMs": 300000,
     "parameters": {
       "type": "object",
       "properties": {
         "urls": {
           "type": "array",
-          "description": "Pages to audit: absolute URLs, or paths resolved against `baseUrl`. At most 25; extra entries are dropped.",
+          "description": "要审计的页面：绝对地址，或按 `baseUrl` 解析的相对路径。最多 25 个，超出部分会被丢弃。",
           "items": {
             "type": "string"
           }
         },
         "baseUrl": {
           "type": "string",
-          "description": "Origin used to resolve relative entries in `urls` and a relative `setupSteps` goto, such as `http://127.0.0.1:5173`."
+          "description": "用于解析 `urls` 里的相对路径，以及 `setupSteps` 里相对的 goto，例如 `http://127.0.0.1:5173`。"
         },
         "setupSteps": {
           "type": "array",
-          "description": "Steps run once before auditing, such as a login journey. The resulting cookies and storage are reused for every audited page.",
+          "description": "审计前只执行一次的步骤，例如一条登录旅程。得到的 cookie 和 storage 会被每个被审计页面复用。",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -47,35 +47,35 @@
               },
               "target": {
                 "type": "string",
-                "description": "Playwright selector: `#id`, `.class`, `text=提交`, `role=button[name=\"登录\"]`, `button:has-text(\"登录\")`."
+                "description": "Playwright 选择器：`#id`、`.class`、`text=提交`、`role=button[name=\"登录\"]`、`button:has-text(\"登录\")`。"
               },
               "value": {
                 "type": "string",
-                "description": "Text for `fill`/`select`/`press` and the expected value for `expectValue`."
+                "description": "`fill`/`select`/`press` 要输入的内容，以及 `expectValue` 期望的值。"
               },
               "text": {
                 "type": "string",
-                "description": "Expected substring for `expectText`."
+                "description": "`expectText` 期望出现的子串。"
               },
               "contains": {
                 "type": "string",
-                "description": "Expected URL substring for `expectUrl`."
+                "description": "`expectUrl` 期望 URL 包含的子串。"
               },
               "url": {
                 "type": "string",
-                "description": "Destination for `goto`."
+                "description": "`goto` 的目标地址。"
               },
               "key": {
                 "type": "string",
-                "description": "Key name for `press`, such as `Enter`."
+                "description": "`press` 的键名，例如 `Enter`。"
               },
               "ms": {
                 "type": "integer",
-                "description": "Delay for `wait`."
+                "description": "`wait` 的等待时长，单位毫秒。"
               },
               "state": {
                 "type": "string",
-                "description": "Target state for `waitFor`.",
+                "description": "`waitFor` 的目标状态。",
                 "enum": [
                   "visible",
                   "hidden"
@@ -83,11 +83,11 @@
               },
               "name": {
                 "type": "string",
-                "description": "Filename stem for `screenshot`."
+                "description": "`screenshot` 的文件名主干。"
               },
               "timeoutMs": {
                 "type": "integer",
-                "description": "Per-step timeout override."
+                "description": "覆盖单步超时。"
               }
             },
             "required": [
@@ -97,19 +97,19 @@
         },
         "channel": {
           "type": "string",
-          "description": "Browser channel override, such as `msedge`."
+          "description": "本次调用覆盖浏览器通道，例如 `msedge`。"
         },
         "headless": {
           "type": "boolean",
-          "description": "Force headless on or off for this call."
+          "description": "本次调用强制开启或关闭无头模式。"
         },
         "settleMs": {
           "type": "integer",
-          "description": "Quiet period after each navigation, in milliseconds."
+          "description": "每次导航后等待客户端渲染的静默期，单位毫秒。"
         },
         "timeoutMs": {
           "type": "integer",
-          "description": "Per-navigation timeout in milliseconds; default 30000."
+          "description": "每次导航的超时，单位毫秒；默认 30000。"
         }
       },
       "required": [
@@ -255,18 +255,18 @@
     }
   },
   "web_flow": {
-    "description": "Drive one declared user journey in a real Chromium browser — open, click, fill, submit — and report which step broke. Each step is one action or one assertion, and the result includes the page console errors, failed requests, HTTP >= 400 responses, a screenshot, and the white-screen verdict.",
+    "description": "在真实 Chromium 浏览器里执行一条声明的用户旅程——打开、点击、填表、提交——并报告是哪一步断的。每一步是一个动作或一条断言，结果里包含页面 console 报错、失败请求、HTTP ≥ 400 响应、截图，以及白屏判定。",
     "timeoutMs": 300000,
     "parameters": {
       "type": "object",
       "properties": {
         "url": {
           "type": "string",
-          "description": "Starting URL. The browser loads it before running the steps, so a journey can begin with an interaction."
+          "description": "起始地址。浏览器会先加载它再执行步骤，所以旅程可以直接从交互开始。"
         },
         "steps": {
           "type": "array",
-          "description": "The journey, in order. A step usually follows the previous one without an explicit `goto`.",
+          "description": "按顺序执行的旅程。某一步通常紧接着上一步，不需要显式 `goto`。",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -295,35 +295,35 @@
               },
               "target": {
                 "type": "string",
-                "description": "Playwright selector: `#id`, `.class`, `text=提交`, `role=button[name=\"登录\"]`, `button:has-text(\"登录\")`."
+                "description": "Playwright 选择器：`#id`、`.class`、`text=提交`、`role=button[name=\"登录\"]`、`button:has-text(\"登录\")`。"
               },
               "value": {
                 "type": "string",
-                "description": "Text for `fill`/`select`/`press` and the expected value for `expectValue`."
+                "description": "`fill`/`select`/`press` 要输入的内容，以及 `expectValue` 期望的值。"
               },
               "text": {
                 "type": "string",
-                "description": "Expected substring for `expectText`."
+                "description": "`expectText` 期望出现的子串。"
               },
               "contains": {
                 "type": "string",
-                "description": "Expected URL substring for `expectUrl`."
+                "description": "`expectUrl` 期望 URL 包含的子串。"
               },
               "url": {
                 "type": "string",
-                "description": "Destination for `goto`."
+                "description": "`goto` 的目标地址。"
               },
               "key": {
                 "type": "string",
-                "description": "Key name for `press`, such as `Enter`."
+                "description": "`press` 的键名，例如 `Enter`。"
               },
               "ms": {
                 "type": "integer",
-                "description": "Delay for `wait`."
+                "description": "`wait` 的等待时长，单位毫秒。"
               },
               "state": {
                 "type": "string",
-                "description": "Target state for `waitFor`.",
+                "description": "`waitFor` 的目标状态。",
                 "enum": [
                   "visible",
                   "hidden"
@@ -331,11 +331,11 @@
               },
               "name": {
                 "type": "string",
-                "description": "Filename stem for `screenshot`."
+                "description": "`screenshot` 的文件名主干。"
               },
               "timeoutMs": {
                 "type": "integer",
-                "description": "Per-step timeout override."
+                "description": "覆盖单步超时。"
               }
             },
             "required": [
@@ -345,23 +345,23 @@
         },
         "channel": {
           "type": "string",
-          "description": "Browser channel override, such as `msedge`."
+          "description": "本次调用覆盖浏览器通道，例如 `msedge`。"
         },
         "headless": {
           "type": "boolean",
-          "description": "Force headless on or off for this call."
+          "description": "本次调用强制开启或关闭无头模式。"
         },
         "settleMs": {
           "type": "integer",
-          "description": "Quiet period after the journey ends, in milliseconds."
+          "description": "旅程结束后等待渲染的静默期，单位毫秒。"
         },
         "timeoutMs": {
           "type": "integer",
-          "description": "Per-step timeout in milliseconds; default 15000."
+          "description": "单步超时，单位毫秒；默认 15000。"
         },
         "stopOnFailure": {
           "type": "boolean",
-          "description": "Stop at the first failed step. Default true; set false to run every step."
+          "description": "在第一个失败的步骤停下。默认 true；设为 false 则继续执行所有步骤。"
         }
       },
       "required": [

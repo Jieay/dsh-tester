@@ -21,19 +21,22 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          # Take the lines under this version's heading, up to the next heading.
+          # 取本版本标题之下、下一个二级标题之前的内容。底部的链接定义
+          # （形如 `[0.1.0]: https://…`）也属于文件尾，要一并截断，
+          # 否则它们会混进发布说明。
           awk -v ver="$version" '
             index($0, "## [" ver "]") == 1 { inside = 1; next }
             inside && index($0, "## [") == 1 { exit }
+            inside && /^\[[^]]+\]:/ { exit }
             inside { print }
           ' CHANGELOG.md > release-notes.md || true
 
           if [ ! -s release-notes.md ]; then
-            printf 'No CHANGELOG entry for `%s`.\n\nSee the commits below.\n' "$version" > release-notes.md
-            echo "::warning::CHANGELOG.md has no section for ${version}"
+            printf '`%s` 没有对应的 CHANGELOG 条目。\n\n详见下方提交记录。\n' "$version" > release-notes.md
+            echo "::warning::CHANGELOG.md 缺少 ${version} 的条目"
           fi
 
-          echo '--- release notes ---'
+          echo '--- 发布说明 ---'
           cat release-notes.md
 
       - name: Publish the release

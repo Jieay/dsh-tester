@@ -1,26 +1,26 @@
-## What this changes
+## 这次改动做了什么
 
-<!-- One or two sentences. Link the issue it closes: "Closes #12". -->
+<!-- 一两句话。关联 Issue 请写 "Closes #12"。 -->
 
-## Why
+## 为什么改
 
-<!-- The failure mode or friction this addresses. -->
+<!-- 它解决了哪类故障场景或使用上的别扭之处。 -->
 
-## How it was verified
+## 怎么验证的
 
-<!-- Check what applies. A behaviour change needs a test that fails before it. -->
+<!-- 按实际情况勾选。行为类改动需要带上「改动前会失败」的测试。 -->
 
-- [ ] `pnpm check` passes
-- [ ] `pnpm test` passes locally
-- [ ] Added or updated a test in `test/` covering the change
-- [ ] Tried it in a live DSH session (say what you ran and what you saw)
+- [ ] `pnpm check` 通过
+- [ ] 本地 `pnpm test` 通过
+- [ ] 在 `test/` 里新增或更新了覆盖该改动的测试
+- [ ] 在真实的 DSH 会话里试过（说明你跑了什么、看到了什么）
 
-## Notes for the reviewer
+## 给评审者的说明
 
-<!-- Tradeoffs, follow-up work, anything you deliberately left out. -->
+<!-- 取舍、后续工作、刻意没做的部分。 -->
 
-## Checklist
+## 检查清单
 
-- [ ] No new import from `@deepseek-ai/*` (it breaks `link:`-installed bundles)
-- [ ] `CHANGELOG.md` updated under `## [Unreleased]` if user-visible
-- [ ] Docs updated (`README.md` / `docs/DETAIL.md`) if behaviour or limits changed
+- [ ] 没有新增对 `@deepseek-ai/*` 的导入（会让 `link:` 安装的 bundle 激活失败）
+- [ ] 用户可见的改动已写入 `CHANGELOG.md` 的 `## [未发布]`
+- [ ] 行为或限制有变化时，已同步更新 `README.md` / `docs/DETAIL.md`

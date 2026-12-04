@@ -1,51 +1,51 @@
 # dsh-tester
 
-> A test-engineer agent role for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): a preset, a delegable test subagent, and two real-browser tools that catch the frontend breakage passing API tests miss.
+> 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用的测试工程师角色：一个预设角色、一个可委派的测试子代理，外加两个真实浏览器工具，专门抓「接口测试都过、前端页面却不能用」这类问题。
 
 [![CI](https://github.com/Jieay/dsh-tester/actions/workflows/ci.yml/badge.svg)](https://github.com/Jieay/dsh-tester/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@jieay/dsh-tester)](https://www.npmjs.com/package/@jieay/dsh-tester)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## The problem it solves
+## 它解决什么问题
 
-Your API tests pass, your unit tests are green, and the page is still unusable: it renders blank, the button does nothing, the list shows nothing.
+接口测试通过、单元测试全绿，页面却依然不能用：白屏、按钮点了没反应、列表一条数据都不显示。
 
-None of that shows up in a backend test. It only shows up when a **real browser** loads the page, runs the JavaScript, and you look at what happened — console errors, uncaught exceptions, failed requests, HTTP 4xx/5xx, and whether anything rendered at all.
+这些问题在后端测试里**一个都不会暴露**。只有真实浏览器加载页面、执行完 JavaScript，你才能看到到底发生了什么——console 报错、未捕获异常、失败请求、HTTP 4xx/5xx，以及页面究竟有没有渲染出来。
 
-This bundle gives a DeepSeek Harness session exactly that, plus a role that knows what to do with it.
+这个 bundle 就是把这件事交给会话里的一个测试角色，并且让它知道拿到证据后该怎么下结论。
 
-## What you get
+## 包含什么
 
-| Piece | What it does |
+| 部件 | 作用 |
 | --- | --- |
-| `tester` agent preset | A session role: test doctrine, browser tools, evidence-first reporting |
-| `tester_subagent` tool | Any session can hand a test task to the tester role and get the result back |
-| `web_audit` tool | Audits a set of URLs: render verdict, console, page errors, network, HTTP status, screenshots |
-| `web_flow` tool | Drives one declared user journey (fill, click, assert) and reports which step broke |
+| `tester` 预设角色 | 会话角色：测试方法论、浏览器工具、证据先行的汇报规范 |
+| `tester_subagent` 工具 | 任意会话都能把测试任务派给这个角色，跑完带回结论 |
+| `web_audit` 工具 | 审计一组页面：渲染判定、console、页面异常、网络、HTTP 状态、截图 |
+| `web_flow` 工具 | 执行一条声明的用户旅程（填表、点击、断言），逐步报通过/失败 |
 
-## Install
+## 安装
 
-Open **Plugins** in the DeepSeek Harness Web sidebar, choose **Add plugin**, and install `@jieay/dsh-tester`. Adding a bundle through the plugin manager both installs the package and selects the bundle; installation enables it by default.
+在 DeepSeek Harness 的 Web 侧边栏打开 **Plugins**，选择 **Add plugin**，安装 `@jieay/dsh-tester`。通过插件管理器添加 bundle 会同时完成「装包」和「选中 bundle」两件事，安装后默认启用。
 
-You can do the same through the agent: ask it to install the bundle `@jieay/dsh-tester` (it calls `plugin_manager` `install_bundle`).
+也可以让 Agent 代做：直接要求它安装 bundle `@jieay/dsh-tester`（它会调用 `plugin_manager` 的 `install_bundle`）。
 
-> `dsh plugin --profile web add @jieay/dsh-tester` installs the *package* through pnpm, but it does **not** select the bundle. Use it only if you then enable the bundle yourself under **Plugins**.
+> `dsh plugin --profile web add @jieay/dsh-tester` 只是通过 pnpm 装**包**，**不会**选中 bundle。只有在你随后自己去 **Plugins** 里启用 bundle 时才该用它。
 
-Then start a new session and pick **测试工程师 / Tester** as the agent preset, or delegate to it with `tester_subagent` from any session.
+然后新建会话，在角色里选 **测试工程师 / Tester**；或者从任意会话用 `tester_subagent` 委派给它。
 
-### Updating
+### 升级
 
-Because this is published to npm with semver, DeepSeek Harness can list and apply updates: the Plugins page shows newer versions and upgrades in place, checking `engines.dsh` compatibility first. A git-pinned install has no version list, so prefer the npm package if you want one-click upgrades.
+因为发布在 npm 上并遵循语义化版本，DeepSeek Harness 能列出并应用新版本：插件页会显示更新的版本并原地升级，升级前先校验 `engines.dsh` 兼容性。以 git 提交号固定安装的副本没有版本列表，所以想要「一键升级」就用 npm 包。
 
-## Quick start
+## 快速上手
 
-Ask the tester to audit a page:
+让测试角色审计页面：
 
 ```text
 用 web_audit 审计 http://127.0.0.1:5173 的 / /orders /orders/new 三个页面
 ```
 
-Or drive a journey:
+或者跑一条用户旅程：
 
 ```js
 web_flow({
@@ -60,60 +60,60 @@ web_flow({
 })
 ```
 
-`web_audit` returns, per page: main-document status, title, `ok`, `whiteScreen`, matched framework error overlay, console errors, page errors, failed requests, HTTP >= 400 responses, a screenshot path, and a truncated-evidence count. `web_flow` returns per-step pass/fail plus the same page evidence and a failure screenshot.
+`web_audit` 对每个页面返回：主文档状态码、标题、`ok`、是否白屏（`whiteScreen`）、命中的框架错误覆盖层、console 错误、页面异常、失败请求、HTTP ≥ 400 的响应、截图路径，以及被截断的证据条数。`web_flow` 返回每一步的通过/失败，加上同样的页面证据和失败截图。
 
-Screenshots and a JSON sidecar land in `.dsh-tester/<audit|flow>-<timestamp>/` under the session working directory.
+截图和一份 JSON 证据副本会写到会话工作目录下的 `.dsh-tester/<audit|flow>-<时间戳>/`。
 
-## Browsers
+## 浏览器依赖
 
-Only `playwright-core` is a dependency, so installing this plugin **downloads no browser**. The browser is resolved at call time, in order:
+唯一依赖是 `playwright-core`，所以安装这个插件**不会下载任何浏览器**。浏览器在调用时才确定，顺序是：
 
-1. the `channel` from plugin config or the tool argument,
-2. your installed **Google Chrome**,
-3. **Microsoft Edge**,
-4. whatever Chromium `playwright` already has on disk.
+1. 插件配置或工具参数里指定的 `channel`；
+2. 你安装的 **Google Chrome**；
+3. **Microsoft Edge**；
+4. `playwright` 已经在磁盘上的 Chromium。
 
-If you have Chrome or Edge installed, it works with no extra setup. If none of those exist, run `npx playwright install chromium`.
+只要本机装了 Chrome 或 Edge 就能直接跑，不需要额外配置。三者都没有时，执行 `npx playwright install chromium`。
 
-## Configuration
+## 配置
 
-Edit the `tester-tools` row inside `preset-tester` in `cordis.patch.yml`, or pass the per-call arguments:
+改 `cordis.patch.yml` 里 `preset-tester` 下的 `tester-tools` 行，或者在单次调用里传参：
 
-| Setting | Default | Meaning |
+| 配置 | 默认 | 含义 |
 | --- | --- | --- |
-| `artifactsDir` | `.dsh-tester` | Evidence directory, relative to the session working directory |
-| `channel` | auto | Preferred browser channel: `chrome`, `chrome-beta`, `msedge`, `chromium` |
-| `headless` | `true` | Run headless; set `false` to watch it click |
-| `settleMs` | `1200` | Quiet period after each navigation, for client-rendered apps |
+| `artifactsDir` | `.dsh-tester` | 证据目录，相对会话工作目录 |
+| `channel` | 自动 | 优先使用的浏览器通道：`chrome`、`chrome-beta`、`msedge`、`chromium` |
+| `headless` | `true` | 无头运行；设为 `false` 可以看它真的在点页面 |
+| `settleMs` | `1200` | 每次导航后等待客户端渲染的静默期 |
 
-Per call you can override `channel`, `headless`, `settleMs`, and `timeoutMs`.
+单次调用可以覆盖 `channel`、`headless`、`settleMs`、`timeoutMs`。
 
-## Selector notes
+## 选择器注意
 
-`target` is a Playwright selector: `#id`, `.class`, `role=button[name="登录"]`, `button:has-text("登录")`. Prefer `role=` for clicks — a bare `text=登录` may match a heading instead of the button.
+`target` 是 Playwright 选择器：`#id`、`.class`、`role=button[name="登录"]`、`button:has-text("登录")`。点击类操作优先用 `role=`——单独写 `text=登录` 可能命中标题而不是按钮。
 
-## Development
+## 开发
 
 ```bash
 git clone https://github.com/Jieay/dsh-tester.git
 cd dsh-tester
 pnpm install
-pnpm test     # starts a local fixture server and exercises both tools in a real browser
+pnpm test     # 启动本地夹具服务，在真实浏览器里跑这两个工具
 ```
 
-Tests run against `test/fixture.mjs`, a deliberately broken mini app (a working page, a blank page that throws, a page whose API returns 500, and a login form). CI runs the same suite on every push.
+测试针对 `test/fixture.mjs`——一个故意做坏的迷你应用（一个正常页面、一个抛错导致白屏的页面、一个接口返回 500 的页面、一个登录表单）。CI 每次推送都跑同一套。
 
-### Two constraints worth knowing
+### 两条必须知道的约束
 
-1. **The plugin imports nothing from `@deepseek-ai/*`.** A workspace bundle installed with `link:` is resolved by Node through its real path, so `@deepseek-ai/*` specifiers do not resolve and activation fails with `tester-tools ...: never started`. Tool schemas are therefore precompiled into `lib/schemas.json`; regenerate them with `lib/` changes in mind rather than hand-editing.
-2. **Patch changes need a reinstall.** After editing `cordis.patch.yml`, run `plugin_manager` `remove_bundle` then `install_bundle` — a second `install_bundle` returns `already-installed` without re-applying the patch.
+1. **插件不导入任何 `@deepseek-ai/*`。** 以 `link:` 方式安装的工作区 bundle，Node 会按真实路径解析，`@deepseek-ai/*` 无法解析，激活时报 `tester-tools ...: never started`。工具 schema 因此预编译在 `lib/schemas.json`，改动时直接维护这个文件，不要指望运行时 `import`。
+2. **改补丁需要重装才生效。** 修改 `cordis.patch.yml` 后，要执行 `plugin_manager` 的 `remove_bundle` 再 `install_bundle`——重复 `install_bundle` 只会返回 `already-installed`，不会重新应用补丁。
 
-See [docs/DETAIL.md](docs/DETAIL.md) for the full behaviour and limits.
+完整行为与限制见 [docs/DETAIL.md](docs/DETAIL.md)。
 
-## Contributing
+## 参与贡献
 
-Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+欢迎提 Issue 和 PR——请先看 [CONTRIBUTING.md](CONTRIBUTING.md) 和[行为准则](CODE_OF_CONDUCT.md)。
 
-## License
+## 许可证
 
 [MIT](LICENSE) © 2026 Jieay

@@ -1,24 +1,24 @@
 ---
-name: Feature request
-about: Suggest a capability or a better default
+name: 功能建议
+about: 建议一个能力或更好的默认行为
 title: ''
 labels: enhancement
 assignees: ''
 ---
 
-## The problem
+## 你想解决的问题
 
-<!-- What failure mode are you trying to catch, or what is awkward today?
-Describe the situation rather than only the API you want. -->
+<!-- 你在追哪一类故障，或者现在哪里用起来别扭？
+请描述场景，而不只是你想要的 API。 -->
 
-## What you would like
+## 你希望的样子
 
-<!-- The behaviour you have in mind. -->
+<!-- 你设想的行为。 -->
 
-## Alternatives considered
+## 考虑过的替代方式
 
-<!-- Workarounds you already tried, such as running a step manually or using another tool. -->
+<!-- 你试过的绕法，例如手动执行某一步、或用别的工具凑。 -->
 
-## Extra context
+## 补充信息
 
-<!-- Frontend framework, whether the app needs login, how many routes matter, etc. -->
+<!-- 前端框架、应用是否需要登录、有多少关键路由等。 -->
