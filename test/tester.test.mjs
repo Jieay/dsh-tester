@@ -215,6 +215,15 @@ test('a flow run also writes report.md', async () => {
   assert.match(markdown, /!\[最终截图\]\(final\.png\)/)
 })
 
+test('report summary surfaces failed requests even when the page renders fine', async () => {
+  const report = await auditPages({ urls: [`${fixture.baseUrl}/request-failed`], ...common() })
+  const [page] = report.pages
+  assert.ok(page.failedRequests.length > 0, 'fixture should produce a failed request')
+  const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
+  // 摘要不能对「有失败请求」的页显示 —，否则读者以为毫无异常
+  assert.match(markdown, /失败请求 \d+/)
+})
+
 test('evidence lives under .dsh-tester/test-reports by default', () => {
   // 插件在项目里只占一个 .dsh-tester/ 目录，截图与文档报告都归类在里面。
   assert.equal(DEFAULT_ARTIFACTS_DIR, '.dsh-tester/test-reports')

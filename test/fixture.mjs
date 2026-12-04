@@ -71,6 +71,13 @@ const ROUTES = {
     response.writeHead(302, { location: '/login' })
     response.end('')
   },
+  // 页面正常渲染，但内部有一个请求失败：报告摘要里也要体现出来。
+  '/request-failed': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    // 指向一个不会应答的端口：产生 requestfailed（网络层失败），而不是 404 响应。
+    response.end(html(`<div id="app"><h1>页面正常</h1><p>正文完整，但有个子请求挂了。</p></div>
+      <img src="http://127.0.0.1:1/missing.png" alt="">`))
+  },
   '/login': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`
