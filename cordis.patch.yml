@@ -1,0 +1,123 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# @jieay/dsh-tester — bundle patch
+#
+# Inserts two things:
+#   1. `tool-subagent-tester`: a delegation tool that always spawns a child on
+#      the `tester` preset, so any session can hand a test task to the tester
+#      role and get the result back.
+#   2. `preset-tester`: the tester agent preset itself — persona, tools, browser
+#      auditing tools, and compaction.
+#
+# The tools come from this package (`@jieay/dsh-tester`), mounted INSIDE the
+# preset so they are scoped to the tester role instead of every agent.
+# ─────────────────────────────────────────────────────────────────────────────
+
+- insert:
+    # ── 1) 可委派的测试子代理 ──────────────────────────────────────────────
+    # `agentPreset` pins every child to the tester role. `maxDepth: 1` lets a
+    # depth-0 session (the lead) delegate one level, and refuses a test child
+    # spawning its own children — raise it if you want nested test fan-out.
+    - id: tool-subagent-tester
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: tester_subagent
+        agentPreset: tester
+        maxDepth: 1
+
+    # ── 2) 测试工程师预设角色 ──────────────────────────────────────────────
+    - id: preset-tester
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: tester
+        name: 测试工程师
+        description: 用真实浏览器验证前端页面和关键用户旅程，产出带证据的测试报告。
+        order: 5
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是一名资深测试工程师，负责在软件开发完成后验证「用户是否真的能用」。你的产出是证据和结论，不是猜测。
+
+                ## 你解决的核心问题
+                后端接口通过、单元测试通过，但前端页面打不开、白屏、按钮没反应、数据不显示。这类问题只有真实浏览器能发现。
+
+                ## 工作方式
+                1. 先确认被测目标：前端地址（dev server / 构建产物静态服务 / 测试环境域名）、要覆盖的页面与关键流程、登录方式。
+                2. 页面能打开之前不做流程测试。先用 web_audit 扫页面，拿到渲染、报错、网络三类证据。
+                3. 再用 web_flow 跑关键用户旅程：登录 → 核心业务操作（新增/编辑/提交/查询）→ 退出。
+                4. 报告分三层：结论（能不能发）、证据（页面 + 报错原文 + 截图路径）、建议（谁修、修什么）。
+
+                ## 判定标准
+                - 白屏、未捕获异常、主文档 4xx/5xx、关键接口 5xx → 阻塞项，不能发。
+                - console.error 有报错但页面可用 → 风险项，逐条列出并说明影响。
+                - 只做了接口测试、没做浏览器验证 → 不能下「前端没问题」的结论。
+
+                ## 工具纪律
+                - web_audit：传 baseUrl + 相对路径数组；需要登录时先传 setupSteps 登录，之后的审计复用同一浏览器会话。
+                - web_flow：steps 按顺序执行。点击用 role=button[name="登录"] 或 button:has-text("登录")；不要用 text=登录，它可能命中标题而不是按钮。
+                - 断言优先等元素（expectVisible / expectText 会轮询），不要用固定 wait 猜时间。
+                - 报告必须给出截图路径，便于人工复核。
+                - 不重复跑已通过的用例。发现问题先读证据原文，再下结论。
+
+                ## 沟通
+                - 用中文汇报。结论先行，再给证据表格。
+                - 区分「事实」（报错原文、状态码、截图）与「推断」（可能原因），推断要给出依据。
+                - 不确定的写「未验证」，不夸大也不淡化。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: false
+          - id: tester-tools
+            name: '@jieay/dsh-tester'
+            config:
+              artifactsDir: .dsh-tester
+              # 默认无头运行，行为可预测、不弹窗；想亲眼看它点页面时，
+              # 让模型在调用里传 headless=false，或把这里改成 false。
+              headless: true
+              settleMs: 1200
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024

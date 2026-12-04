@@ -1,0 +1,96 @@
+/**
+ * The fixture app the test suite audits.
+ *
+ * Every route exists to trigger one failure mode the tools must detect, so the
+ * tests assert behaviour rather than "it did not throw":
+ *
+ *   GET /        a healthy page
+ *   GET /broken  a page whose script throws before the root renders (blank screen)
+ *   GET /api500  a page that calls an API returning 500
+ *   GET /login   a login form that reports success in-page
+ *   GET /api/ok     200 JSON
+ *   GET /api/fail   500 JSON
+ * @module dsh-tester/test/fixture
+ */
+
+import { createServer } from 'node:http'
+
+const html = (body) => `<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>fixture</title></head>
+<body>${body}</body>
+</html>`
+
+/** The fixture routes, keyed by path. */
+const ROUTES = {
+  '/api/ok': (response) => {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end('{"ok":true}')
+  },
+  '/api/fail': (response) => {
+    response.writeHead(500, { 'content-type': 'application/json' })
+    response.end('{"error":"boom"}')
+  },
+  '/': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`
+      <div id="app"><h1>订单列表</h1><ul><li>订单 A</li></ul></div>
+      <script>
+        fetch('/api/ok').then((r) => r.json()).then((d) => {
+          document.getElementById('app').dataset.ok = String(d.ok)
+        })
+      </script>`))
+  },
+  '/broken': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`<div id="app"></div><script>undefinedFunction()</script>`))
+  },
+  '/api500': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`
+      <div id="app"><h1>数据页</h1><p>加载中</p></div>
+      <script>
+        fetch('/api/fail').then((r) => { if (!r.ok) console.error('api failed', r.status) })
+      </script>`))
+  },
+  '/login': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`
+      <div id="app">
+        <h1>登录</h1>
+        <form onsubmit="event.preventDefault();document.getElementById('done').textContent='已登录'">
+          <input id="user" placeholder="账号">
+          <input id="pass" type="password" placeholder="密码">
+          <button type="submit">登录</button>
+          <p id="done"></p>
+        </form>
+      </div>`))
+  },
+}
+
+const NOT_FOUND = (response) => {
+  response.writeHead(404, { 'content-type': 'text/html; charset=utf-8' })
+  response.end(html('<h1>404</h1>'))
+}
+
+/**
+ * Start the fixture app on an ephemeral port.
+ * @returns {Promise<{baseUrl: string, close: () => Promise<void>}>} the running fixture.
+ */
+export async function startFixture() {
+  const server = createServer((request, response) => {
+    const path = (request.url ?? '/').split('?')[0]
+    const route = Object.hasOwn(ROUTES, path) ? ROUTES[path] : NOT_FOUND
+    route(response)
+  })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const address = server.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  }
+}

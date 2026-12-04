@@ -1,0 +1,139 @@
+/**
+ * Behavioural tests for the browser tools, against the fixture app.
+ *
+ * These drive a real browser: they assert what the tools report for a working
+ * page, a blank page, a failing API, and a login journey. Run with `pnpm test`.
+ * Set `TEST_BROWSER_CHANNEL` to force a Playwright channel; otherwise the tools
+ * prefer an installed Chrome, then Edge, then a bundled Chromium.
+ * @module dsh-tester/test/tester.test
+ */
+
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
+import { startFixture } from './fixture.mjs'
+
+/** Options shared by every call, so the suite stays fast and deterministic. */
+const common = () => ({
+  artifactsDir: artifacts,
+  settleMs: 250,
+  headless: true,
+  ...process.env.TEST_BROWSER_CHANNEL ? { channel: process.env.TEST_BROWSER_CHANNEL } : {},
+})
+
+let fixture
+let artifacts
+
+before(async () => {
+  fixture = await startFixture()
+  artifacts = await mkdtemp(join(tmpdir(), 'dsh-tester-test-'))
+})
+
+after(async () => {
+  await fixture?.close()
+  if (artifacts) await rm(artifacts, { recursive: true, force: true })
+})
+
+test('audit reports a healthy page as ok', async () => {
+  const report = await auditPages({ urls: [`${fixture.baseUrl}/`], ...common() })
+  assert.equal(report.ok, true)
+  const [page] = report.pages
+  assert.equal(page.status, 200)
+  assert.equal(page.whiteScreen, false)
+  assert.equal(page.ok, true)
+  assert.deepEqual(page.pageErrors, [])
+  assert.equal(page.navigationError, '')
+  assert.ok(existsSync(page.screenshot), `expected a screenshot at ${page.screenshot}`)
+})
+
+test('audit detects a blank page and the uncaught error behind it', async () => {
+  const report = await auditPages({ urls: [`${fixture.baseUrl}/broken`], ...common() })
+  assert.equal(report.ok, false)
+  assert.equal(report.summary.failed, 1)
+  const [page] = report.pages
+  // The document itself is served fine; only a real browser sees the failure.
+  assert.equal(page.status, 200)
+  assert.equal(page.whiteScreen, true)
+  assert.equal(page.ok, false)
+  assert.ok(
+    page.pageErrors.some((error) => error.includes('undefinedFunction')),
+    `expected the uncaught error, got ${JSON.stringify(page.pageErrors)}`,
+  )
+})
+
+test('audit captures a failing API call the page still renders past', async () => {
+  const report = await auditPages({ urls: [`${fixture.baseUrl}/api500`], ...common() })
+  const [page] = report.pages
+  assert.equal(page.whiteScreen, false)
+  assert.equal(page.ok, false)
+  assert.ok(
+    page.httpErrors.some((entry) => entry.startsWith('500 ')),
+    `expected a 500 in httpErrors, got ${JSON.stringify(page.httpErrors)}`,
+  )
+})
+
+test('audit runs setupSteps once before auditing', async () => {
+  const report = await auditPages({
+    urls: [`${fixture.baseUrl}/`],
+    setupSteps: [
+      { action: 'goto', url: `${fixture.baseUrl}/login` },
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'click', target: 'button:has-text("登录")' },
+      { action: 'expectText', text: '已登录' },
+    ],
+    ...common(),
+  })
+  assert.equal(report.setup.ok, true, report.setup.detail)
+  assert.equal(report.pages.length, 1)
+  assert.equal(report.ok, true)
+})
+
+test('flow passes a login journey', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/login`,
+    steps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'fill', target: '#pass', value: 'secret' },
+      { action: 'click', target: 'role=button[name="登录"]' },
+      { action: 'expectText', text: '已登录' },
+    ],
+    ...common(),
+  })
+  assert.equal(report.ok, true)
+  assert.equal(report.failed, 0)
+  assert.equal(report.passed, 4)
+  assert.deepEqual(report.pageErrors, [])
+})
+
+test('flow reports the failing step and keeps a screenshot', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/login`,
+    steps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'click', target: '#does-not-exist', timeoutMs: 1500 },
+      { action: 'expectText', text: '不该执行到这里' },
+    ],
+    ...common(),
+  })
+  assert.equal(report.ok, false)
+  assert.equal(report.failed, 1)
+  assert.equal(report.passed, 1)
+  // Stop-on-failure is the default, so the third step never ran.
+  assert.equal(report.steps.length, 2)
+  const failed = report.steps[1]
+  assert.equal(failed.ok, false)
+  assert.match(failed.detail, /does-not-exist/)
+  assert.ok(existsSync(report.screenshot), `expected a failure screenshot at ${report.screenshot}`)
+})
+
+test('relative urls resolve against baseUrl, and refuse without one', () => {
+  assert.equal(resolveUrl('/orders', 'http://127.0.0.1:5173'), 'http://127.0.0.1:5173/orders')
+  assert.equal(resolveUrl('orders', 'http://127.0.0.1:5173'), 'http://127.0.0.1:5173/orders')
+  assert.equal(resolveUrl('https://example.com/x', 'http://127.0.0.1:5173'), 'https://example.com/x')
+  assert.throws(() => resolveUrl('/orders'), /needs baseUrl/)
+  assert.throws(() => resolveUrl('   '), /empty URL/)
+})

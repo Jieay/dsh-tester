@@ -1,0 +1,478 @@
+{
+  "web_audit": {
+    "description": "Open pages in a real Chromium browser and report whether they actually work: render result, console errors, uncaught exceptions, failed requests, and HTTP >= 400 responses, plus a screenshot per page. Use it after a build or deploy to catch \"the API is fine but the page is broken\". Pass `setupSteps` to log in once and audit authenticated pages in the same browser session.",
+    "timeoutMs": 300000,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "Pages to audit: absolute URLs, or paths resolved against `baseUrl`. At most 25; extra entries are dropped.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Origin used to resolve relative entries in `urls` and a relative `setupSteps` goto, such as `http://127.0.0.1:5173`."
+        },
+        "setupSteps": {
+          "type": "array",
+          "description": "Steps run once before auditing, such as a login journey. The resulting cookies and storage are reused for every audited page.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "goto",
+                  "reload",
+                  "click",
+                  "dblclick",
+                  "fill",
+                  "press",
+                  "select",
+                  "hover",
+                  "wait",
+                  "waitFor",
+                  "expectVisible",
+                  "expectHidden",
+                  "expectText",
+                  "expectValue",
+                  "expectUrl",
+                  "expectNoErrors",
+                  "screenshot"
+                ]
+              },
+              "target": {
+                "type": "string",
+                "description": "Playwright selector: `#id`, `.class`, `text=提交`, `role=button[name=\"登录\"]`, `button:has-text(\"登录\")`."
+              },
+              "value": {
+                "type": "string",
+                "description": "Text for `fill`/`select`/`press` and the expected value for `expectValue`."
+              },
+              "text": {
+                "type": "string",
+                "description": "Expected substring for `expectText`."
+              },
+              "contains": {
+                "type": "string",
+                "description": "Expected URL substring for `expectUrl`."
+              },
+              "url": {
+                "type": "string",
+                "description": "Destination for `goto`."
+              },
+              "key": {
+                "type": "string",
+                "description": "Key name for `press`, such as `Enter`."
+              },
+              "ms": {
+                "type": "integer",
+                "description": "Delay for `wait`."
+              },
+              "state": {
+                "type": "string",
+                "description": "Target state for `waitFor`.",
+                "enum": [
+                  "visible",
+                  "hidden"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Filename stem for `screenshot`."
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "description": "Per-step timeout override."
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        },
+        "channel": {
+          "type": "string",
+          "description": "Browser channel override, such as `msedge`."
+        },
+        "headless": {
+          "type": "boolean",
+          "description": "Force headless on or off for this call."
+        },
+        "settleMs": {
+          "type": "integer",
+          "description": "Quiet period after each navigation, in milliseconds."
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "description": "Per-navigation timeout in milliseconds; default 30000."
+        }
+      },
+      "required": [
+        "urls"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "browser": {
+          "type": "string"
+        },
+        "artifactsDir": {
+          "type": "string"
+        },
+        "setup": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "detail": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "detail"
+          ]
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "status": {
+                "type": "integer",
+                "description": "Main-document HTTP status; 0 when unknown."
+              },
+              "title": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "whiteScreen": {
+                "type": "boolean",
+                "description": "Nothing rendered: no body text and no mounted root children."
+              },
+              "errorOverlay": {
+                "type": "string",
+                "description": "Matched framework error overlay selector, or empty."
+              },
+              "textLength": {
+                "type": "integer"
+              },
+              "consoleErrors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pageErrors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "failedRequests": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "httpErrors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "omitted": {
+                "type": "integer"
+              },
+              "screenshot": {
+                "type": "string"
+              },
+              "navigationError": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "status",
+              "title",
+              "ok",
+              "whiteScreen",
+              "errorOverlay",
+              "textLength",
+              "consoleErrors",
+              "pageErrors",
+              "failedRequests",
+              "httpErrors",
+              "omitted",
+              "screenshot",
+              "navigationError"
+            ]
+          }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pages": {
+              "type": "integer"
+            },
+            "failed": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "pages",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "browser",
+        "artifactsDir",
+        "setup",
+        "pages",
+        "summary"
+      ]
+    }
+  },
+  "web_flow": {
+    "description": "Drive one declared user journey in a real Chromium browser — open, click, fill, submit — and report which step broke. Each step is one action or one assertion, and the result includes the page console errors, failed requests, HTTP >= 400 responses, a screenshot, and the white-screen verdict.",
+    "timeoutMs": 300000,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Starting URL. The browser loads it before running the steps, so a journey can begin with an interaction."
+        },
+        "steps": {
+          "type": "array",
+          "description": "The journey, in order. A step usually follows the previous one without an explicit `goto`.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "goto",
+                  "reload",
+                  "click",
+                  "dblclick",
+                  "fill",
+                  "press",
+                  "select",
+                  "hover",
+                  "wait",
+                  "waitFor",
+                  "expectVisible",
+                  "expectHidden",
+                  "expectText",
+                  "expectValue",
+                  "expectUrl",
+                  "expectNoErrors",
+                  "screenshot"
+                ]
+              },
+              "target": {
+                "type": "string",
+                "description": "Playwright selector: `#id`, `.class`, `text=提交`, `role=button[name=\"登录\"]`, `button:has-text(\"登录\")`."
+              },
+              "value": {
+                "type": "string",
+                "description": "Text for `fill`/`select`/`press` and the expected value for `expectValue`."
+              },
+              "text": {
+                "type": "string",
+                "description": "Expected substring for `expectText`."
+              },
+              "contains": {
+                "type": "string",
+                "description": "Expected URL substring for `expectUrl`."
+              },
+              "url": {
+                "type": "string",
+                "description": "Destination for `goto`."
+              },
+              "key": {
+                "type": "string",
+                "description": "Key name for `press`, such as `Enter`."
+              },
+              "ms": {
+                "type": "integer",
+                "description": "Delay for `wait`."
+              },
+              "state": {
+                "type": "string",
+                "description": "Target state for `waitFor`.",
+                "enum": [
+                  "visible",
+                  "hidden"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Filename stem for `screenshot`."
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "description": "Per-step timeout override."
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        },
+        "channel": {
+          "type": "string",
+          "description": "Browser channel override, such as `msedge`."
+        },
+        "headless": {
+          "type": "boolean",
+          "description": "Force headless on or off for this call."
+        },
+        "settleMs": {
+          "type": "integer",
+          "description": "Quiet period after the journey ends, in milliseconds."
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "description": "Per-step timeout in milliseconds; default 15000."
+        },
+        "stopOnFailure": {
+          "type": "boolean",
+          "description": "Stop at the first failed step. Default true; set false to run every step."
+        }
+      },
+      "required": [
+        "url",
+        "steps"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "browser": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "artifactsDir": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "action": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "index",
+              "action",
+              "ok",
+              "detail"
+            ]
+          }
+        },
+        "whiteScreen": {
+          "type": "boolean"
+        },
+        "screenshot": {
+          "type": "string"
+        },
+        "consoleErrors": {
+          "type": "array",
+          "description": "console.error output; often the only visible symptom of a broken page.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pageErrors": {
+          "type": "array",
+          "description": "Uncaught exceptions that usually mean the app failed to mount.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "failedRequests": {
+          "type": "array",
+          "description": "Requests that never completed (DNS, TLS, CORS, abort).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "httpErrors": {
+          "type": "array",
+          "description": "Responses with status >= 400, including failed API calls.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omitted": {
+          "type": "integer",
+          "description": "How many evidence lines were dropped by the per-category cap."
+        }
+      },
+      "required": [
+        "ok",
+        "browser",
+        "url",
+        "artifactsDir",
+        "passed",
+        "failed",
+        "steps",
+        "whiteScreen",
+        "screenshot",
+        "consoleErrors",
+        "pageErrors",
+        "failedRequests",
+        "httpErrors",
+        "omitted"
+      ]
+    }
+  }
+}

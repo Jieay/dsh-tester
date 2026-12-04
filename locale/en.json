@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tester role",
+    "description": "A test-engineer agent preset plus a delegable test subagent, backed by two real-browser tools: page audit (render, console, network, screenshots) and declared user journeys. Catches frontend breakage that passing API tests miss.",
+    "detail": "docs/DETAIL.md"
+  }
+}

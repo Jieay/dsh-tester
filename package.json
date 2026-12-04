@@ -1,0 +1,59 @@
+{
+  "name": "@jieay/dsh-tester",
+  "version": "0.1.0",
+  "description": "A test-engineer agent role for DeepSeek Harness: a preset, a delegable test subagent, and real-browser page/flow auditing tools that catch frontend breakage passing API tests miss.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "testing",
+    "e2e",
+    "playwright",
+    "agent-preset",
+    "qa"
+  ],
+  "license": "MIT",
+  "author": "Jieay",
+  "type": "module",
+  "homepage": "https://github.com/Jieay/dsh-tester#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jieay/dsh-tester.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Jieay/dsh-tester/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": ">=0.2.0"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check index.js && node --check lib/audit.js && node --check lib/browser.js && node --check lib/flow.js && node --check lib/run.js",
+    "prepublishOnly": "npm run check && npm test"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

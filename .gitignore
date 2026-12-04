@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Tool output: screenshots and JSON evidence from test runs
+.dsh-tester/
+
+# Logs and OS noise
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Build and pack output
+*.tgz
+dist/

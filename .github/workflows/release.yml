@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create GitHub release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build the release notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          # Take the lines under this version's heading, up to the next heading.
+          awk -v ver="$version" '
+            index($0, "## [" ver "]") == 1 { inside = 1; next }
+            inside && index($0, "## [") == 1 { exit }
+            inside { print }
+          ' CHANGELOG.md > release-notes.md || true
+
+          if [ ! -s release-notes.md ]; then
+            printf 'No CHANGELOG entry for `%s`.\n\nSee the commits below.\n' "$version" > release-notes.md
+            echo "::warning::CHANGELOG.md has no section for ${version}"
+          fi
+
+          echo '--- release notes ---'
+          cat release-notes.md
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
+          generate_release_notes: false
+          draft: false
+          # A tag such as v0.2.0-rc.1 marks a prerelease.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+
+  publish:
+    name: Publish to npm
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify before publishing
+        run: pnpm check
+
+      # Publishes only when the NPM_TOKEN secret exists, so a tag pushed from a
+      # fork or without credentials does not fail the workflow. The condition
+      # reads `secrets`, not the step's own `env`: a step-level env is applied
+      # after `if` is evaluated, so an env-based check would always be false.
+      - name: Publish to npm
+        if: ${{ secrets.NPM_TOKEN != '' }}
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Notice when NPM_TOKEN is absent
+        if: ${{ secrets.NPM_TOKEN == '' }}
+        run: |
+          echo "::notice::NPM_TOKEN is not configured, so npm publish was skipped."
+          echo "::notice::Publish locally with: npm publish --access public"
