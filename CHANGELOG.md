@@ -5,6 +5,30 @@
 
 ## [未发布]
 
+## [0.5.1] - 2026-12-04
+
+### 修复
+
+- **工具输出含 `undefined` 导致返回失败。** `web_query` 一上线就报
+  `tool "web_query" returned invalid output: value is not lossless JSON`——
+  查询本身跑完了（`query.json` 落盘完整、截图正常），但结果交不回调用方，等于不可用。
+- 根因：DSH 用 `dsh-util-values` 的 `isJsonValue` 校验工具输出，要求「无损 JSON」：
+  `undefined`、非有限数、`-0`、非普通对象原型都会被拒。而 `describe()` 里写了
+  `id: el.id || undefined`、报告里有 `docBytes: undefined`，这些键往返后消失。
+- 修法：新增 `losslessJson()`，在 `auditPages` / `runFlow` / `queryTarget` 三个出口统一
+  剔除 `undefined`、把非有限数转 `null`；`query.js` 不再产生 `undefined` 字段。
+  用 DSH 自己的校验器验证：修复前 `isJsonValue = false`，修复后 `true`。
+
+### 变更
+
+- `web_query` 的 `selectorMatches` 补充说明：`-1` 表示该选择器不是 CSS（如 `text="..."`），
+  无法用 `querySelectorAll` 校验。
+
+### 注意
+
+- 这个修复**必须重启 DSH 才生效**：运行中的进程已把旧模块载入内存，改本地文件不会热更新。
+  与 npm 发布无关——本地用的是 `link:` 安装，指向工作区源码。
+
 ## [0.5.0] - 2026-12-04
 
 ### 新增

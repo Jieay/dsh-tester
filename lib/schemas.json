@@ -643,7 +643,7 @@
           "items": {
             "type": "object"
           },
-          "description": "命中的元素：选择器、标签、文本、尺寸、可见性、所属 frame。"
+          "description": "命中的元素：selector（可直接放进 target）、tag、text、rect、visible、frame（所属 frame 序号，复用到 web_flow 时传 frame: N）、selectorMatches（该选择器在文档内的命中数；-1 表示不是 CSS 选择器，如 text=\"...\" 无法用 querySelectorAll 校验）。"
         },
         "setup": {
           "type": "object"
