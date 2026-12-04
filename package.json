@@ -1,6 +1,6 @@
 {
   "name": "@jieay/dsh-tester",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "给 DeepSeek Harness 用的测试工程师角色：预设角色 + 可委派的测试子代理 + 真实浏览器页面/旅程审计工具，专抓接口测试发现不了的前端故障。",
   "keywords": [
     "deepseek-harness",
@@ -30,10 +30,11 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./usage": "./usage.js",
-    "./command": "./command.js"
+    "./skill": "./skill.js"
   },
   "files": [
-    "command.js",
+    "skills",
+    "skill.js",
     "usage.js",
     "index.js",
     "lib",
@@ -50,7 +51,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node -e \"const{execFileSync}=require('node:child_process');const fs=require('node:fs');const root=fs.readdirSync('.').filter(f=>f.endsWith('.js'));const files=[...root,...fs.readdirSync('lib').filter(f=>f.endsWith('.js')).map(f=>'lib/'+f),...fs.readdirSync('scripts').filter(f=>f.endsWith('.mjs')).map(f=>'scripts/'+f)];for(const f of files) execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('checked '+files.length+' files: '+files.join(', '))\"",
+    "check": "node -e \"const{execFileSync}=require('node:child_process');const fs=require('node:fs');const root=fs.readdirSync('.').filter(f=>f.endsWith('.js'));const files=[...root,...fs.readdirSync('lib').filter(f=>f.endsWith('.js')).map(f=>'lib/'+f),...fs.readdirSync('scripts').filter(f=>f.endsWith('.mjs')).map(f=>'scripts/'+f)];for(const f of files) execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('checked '+files.length+' files')\"",
     "prepublishOnly": "npm run check && npm test",
     "smoke:zentao": "node scripts/smoke-zentao.mjs"
   },

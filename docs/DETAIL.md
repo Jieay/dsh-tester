@@ -11,6 +11,27 @@
 2. **可委派的测试子代理** `tester_subagent`：任何会话都能把测试任务交给这个角色，跑完拿回带证据的结论。
 3. **两个真实浏览器工具**：`web_audit` 和 `web_flow`。
 
+## 技能（教程提示词）
+
+`skill.js` 通过 `ctx.skills.register()` 注册技能 `frontend-verify-rules`，正文放在
+`skills/frontend-verify-rules.md`（真实文件，不内联），内容教 Agent 如何检查并补写项目的
+`AGENTS.md` 前端验证约定。
+
+**为什么用 Skill 而不是斜杠命令**（实测结论）：
+
+| 机制 | 能否驱动模型行动 |
+| --- | --- |
+| 命令 handler 返回 `{kind, text}` | 不能。文本只进 UI 通知（`conversation.input.notify`），不进模型上下文 |
+| 命令操作领域服务（`ctx.goals.create` 等） | 能，但那是改状态，不是发提示词 |
+| `ctx.skills.register()` + `tool-skill` | 能。模型按 `description` 路由，加载后照着 `content` 执行 |
+
+`SkillRegistration` 必填 `name`（kebab-case）、`description`（路由依据）、`content`（正文）；
+`whenToUse` 补充路由提示，`invocation` 省略表示模型与用户都可调用。
+
+设计取舍：**规则由 Agent 按项目实际判断，不由脚本生成**。脚本只能覆盖 package.json /
+vite.config 这类固定形态，遇到路由约定、登录方式、子应用结构就会写错；而错的约定会被后续
+每个会话读取并遵守，比没有约定更糟。
+
 ## 两个工具
 
 ### `web_audit` — 页面审计

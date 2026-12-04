@@ -16,8 +16,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl } from '../lib/audit.js'
-import { composeRule, detectProject, hasRule, RULE_BEGIN, RULE_END, upsertRule } from '../lib/agents-rule.js'
-import { parseArgs } from '../command.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
@@ -251,84 +249,34 @@ test('capture trusts a screenshot file that was written before the error', async
   assert.equal(second, first, 'existing file must be returned instead of an empty result')
 })
 
-test('hasRule detects both marked and hand-written rules', () => {
-  assert.equal(hasRule(''), false)
-  assert.equal(hasRule('# 项目约定\n\n随便写点东西'), false)
-  assert.equal(hasRule(`# 约定\n\n${RULE_BEGIN}\n## 前端验证\n${RULE_END}`), true)
-  // 老版本手写的没有标记，但提到委派工具，也算已配置，避免重复插入。
-  assert.equal(hasRule('改完前端必须用 `tester_subagent` 验证'), true)
-})
+test('the frontend-verify-rules skill registers with routing metadata and real content', async () => {
+  const mod = await import('../skill.js')
+  assert.equal(mod.name, 'tester-verify-skill')
+  assert.deepEqual(mod.inject, ['skills'])
+  assert.equal(mod.SKILL_NAME, 'frontend-verify-rules')
 
-test('upsertRule is idempotent and never duplicates the section', () => {
-  const section = `${RULE_BEGIN}\n## 前端验证\n版本一\n${RULE_END}\n`
-  const created = upsertRule('', section)
-  assert.equal(created.action, 'created')
-  assert.ok(created.text.includes(RULE_BEGIN))
-
-  const unchanged = upsertRule(created.text, section)
-  assert.equal(unchanged.action, 'unchanged', 'second run must not append again')
-  assert.equal(unchanged.text, created.text)
-
-  // 已有其他内容时追加，不覆盖原内容
-  const appended = upsertRule('# 我的项目约定\n\n用 pnpm。\n', section)
-  assert.equal(appended.action, 'appended')
-  assert.ok(appended.text.startsWith('# 我的项目约定'), 'existing content must be preserved')
-  assert.ok(appended.text.includes('用 pnpm。'))
-  assert.equal(appended.text.split(RULE_BEGIN).length - 1, 1, 'only one section')
-
-  // 带标记时刷新而不重复
-  const newer = `${RULE_BEGIN}\n## 前端验证\n版本二\n${RULE_END}\n`
-  const updated = upsertRule(created.text, newer)
-  assert.equal(updated.action, 'updated')
-  assert.ok(updated.text.includes('版本二'))
-  assert.ok(!updated.text.includes('版本一'))
-  assert.equal(updated.text.split(RULE_BEGIN).length - 1, 1)
-})
-
-test('composeRule fills detected facts and honours a url override', () => {
-  const facts = { framework: 'vite', devCommand: 'pnpm dev', port: 5173, credentialKeys: ['.env:TEST_ACCOUNT'], hasPackageJson: true, packageManager: 'pnpm', hasAgentsFile: false }
-  const text = composeRule(facts)
-  assert.ok(text.includes('http://127.0.0.1:5173'))
-  assert.ok(text.includes('pnpm dev'))
-  assert.ok(text.includes('TEST_ACCOUNT'))
-  assert.ok(text.includes('vite'))
-  // 显示用的地址必须和实际 dev 端口一致，否则用户会把测试指到错误端口
-  const overridden = composeRule(facts, 'http://localhost:9000')
-  assert.ok(overridden.includes('http://localhost:9000'))
-  assert.ok(!overridden.includes('127.0.0.1:5173'))
-})
-
-test('detectProject reads framework, scripts and env key names only', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-tester-proj-'))
-  try {
-    await writeFile(join(dir, 'package.json'), JSON.stringify({
-      name: 'demo',
-      packageManager: 'pnpm@9.0.0',
-      scripts: { dev: 'vite' },
-      devDependencies: { vite: '^5.0.0' },
-    }))
-    await writeFile(join(dir, 'vite.config.ts'), 'export default { server: { port: 8888 } }')
-    // 只应读出键名，值绝不能出现在结果里
-    await writeFile(join(dir, '.env'), 'TEST_ACCOUNT=someone\nTEST_PASSWORD=super-secret\nOTHER=x\n')
-    const facts = await detectProject(dir)
-    assert.equal(facts.framework, 'vite')
-    assert.equal(facts.devCommand, 'pnpm dev')
-    assert.equal(facts.packageManager, 'pnpm')
-    assert.equal(facts.port, 8888, 'vite config port wins over the framework default')
-    assert.ok(facts.credentialKeys.some((k) => k.endsWith('TEST_ACCOUNT')))
-    assert.ok(!JSON.stringify(facts).includes('super-secret'), 'credential values must never be read')
-  } finally {
-    await rm(dir, { recursive: true, force: true })
+  let registered = null
+  const fakeCtx = {
+    skills: { register: (skill) => { registered = skill; return () => {} } },
+    effect: (fn) => { const disposer = fn(); assert.equal(typeof disposer, 'function') },
   }
-})
+  mod.apply(fakeCtx)
 
-test('parseArgs understands check, update and a url override', () => {
-  assert.deepEqual(parseArgs(''), { check: false, update: false, url: undefined, invalid: undefined })
-  assert.equal(parseArgs('--check').check, true)
-  assert.equal(parseArgs('--update').update, true)
-  assert.equal(parseArgs('http://localhost:5173').url, 'http://localhost:5173')
-  assert.equal(parseArgs('--check http://x.test').url, 'http://x.test')
-  assert.equal(parseArgs('--bogus').invalid, '--bogus')
+  assert.ok(registered, 'apply must register a skill')
+  assert.equal(registered.name, 'frontend-verify-rules')
+  // 路由描述决定模型何时加载，必须提到关键触发条件
+  assert.match(registered.description, /AGENTS\.md/)
+  assert.match(registered.description, /真实浏览器/)
+  assert.ok(registered.whenToUse.length > 0)
+  // 正文是教程，必须覆盖四条硬性判定，且不能把密码写进规则
+  const body = registered.content
+  assert.match(body, /curl/)
+  assert.match(body, /tester_subagent/)
+  assert.match(body, /跳到登录页/)
+  assert.match(body, /截图/)
+  assert.ok(!/PASSWORD=/.test(body), 'skill body must not contain credential values')
+  // 必须强调先调查项目、不要猜路由
+  assert.match(body, /不要凭模块名|不要猜/)
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

@@ -19,11 +19,12 @@
     - id: tester-usage
       name: '@jieay/dsh-tester/usage'
 
-    # ── 0b) `/tester-init` 命令（Host 层）──────────────────────────────────
-    # 在任意项目里输入 /tester-init，就把「前端验证」规则写进该项目的 AGENTS.md：
-    # 自动识别技术栈、dev 命令与端口，幂等写入（已存在不重复添加）。
-    - id: tester-init-command
-      name: '@jieay/dsh-tester/command'
+    # ── 0b) 教程提示词技能（Host 层）───────────────────────────────────────
+    # 注册 skill `frontend-verify-rules`：教 Agent 怎么检查并补写项目的 AGENTS.md
+    # 前端验证约定。规则内容由 Agent 按项目实际情况判断，不套模板。
+    # 用 Skill 而不是斜杠命令：命令 handler 只能给人返回文本，无法驱动模型行动。
+    - id: tester-verify-skill
+      name: '@jieay/dsh-tester/skill'
 
     # ── 1) 可委派的测试子代理 ──────────────────────────────────────────────
     # `agentPreset` pins every child to the tester role.
