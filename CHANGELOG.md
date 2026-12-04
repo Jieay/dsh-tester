@@ -5,6 +5,16 @@
 
 ## [未发布]
 
+## [0.1.11] - 2026-12-04
+
+### 变更
+
+- `tester_subagent` 的 `maxDepth` 由 `1` 提到 `2`。此前只有主会话（深度 0）能委派测试，
+  主会话派出的子代理和 Agent Teams 的 teammate（深度 1）都会被拒：
+  `subagent depth 2 exceeds maxDepth 1`。于是用 Agent Teams 拆活时，teammate 改完前端
+  自己无法验证，只能回报给主会话。提到 2 之后深度 0 与 1 都能委派一次。
+  测试角色本身没有委派工具，因此不会出现 tester 套 tester 的链式调用。
+
 ## [0.1.10] - 2026-12-04
 
 ### 新增

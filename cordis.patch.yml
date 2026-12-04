@@ -20,16 +20,17 @@
       name: '@jieay/dsh-tester/usage'
 
     # ── 1) 可委派的测试子代理 ──────────────────────────────────────────────
-    # `agentPreset` pins every child to the tester role. `maxDepth: 1` lets a
-    # depth-0 session (the lead) delegate one level, and refuses a test child
-    # spawning its own children — raise it if you want nested test fan-out.
+    # `agentPreset` pins every child to the tester role.
+    # `maxDepth: 2` 表示「允许委派到深度 2」：主会话（0）和它派出的子代理 /
+    # Agent Teams 的 teammate（1）都能委派一次测试；测试角色自身没有委派工具，
+    # 所以不会出现 tester 套 tester 的无限链。
     - id: tool-subagent-tester
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
         provider: spawn
         toolName: tester_subagent
         agentPreset: tester
-        maxDepth: 1
+        maxDepth: 2
 
     # ── 2) 测试工程师预设角色 ──────────────────────────────────────────────
     - id: preset-tester
