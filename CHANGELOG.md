@@ -5,6 +5,19 @@
 
 ## [未发布]
 
+## [0.3.1] - 2026-12-04
+
+### 修复
+
+- **技能注册漏了必填的 `source`，导致技能读不出来。** `SkillRegistration` 只省略
+  `invocation` 与 `provider`，`source` 仍是必填（字符串 union，如 `bundled` / `runtime` /
+  `project-agents`）。漏掉后技能会出现在目录里，但加载时报
+  `loaded skill "frontend-verify-rules" source must be a string`。
+  已补 `source: 'bundled'`，并加 `resourceBase`（指向包内 `skills/` 目录）让正文能解析相对资源；
+  测试新增对 `source` 与 `resourceBase` 的断言。
+
+> `v0.3.0` 是带此缺陷的 tag（未发布到 npm），由本版取代。
+
 ## [0.3.0] - 2026-12-04
 
 ### 变更（设计方向修正）
