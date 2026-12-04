@@ -5,6 +5,10 @@
 
 ## [未发布]
 
+## [0.1.1] - 2026-12-04
+
+首个发布到 npm 的版本。
+
 ### 变更
 
 - 文档、包描述、以及模型可见的工具说明（`web_audit` / `web_flow` 及其参数）全部改为中文。
@@ -26,5 +30,6 @@
 - 浏览器解析优先使用本机已安装的 Google Chrome 或 Microsoft Edge，因此安装本插件不会下载浏览器。
 - 每次运行都会在 `.dsh-tester/` 下留下截图和一份 JSON 证据副本。
 
-[未发布]: https://github.com/Jieay/dsh-tester/compare/v0.1.0...HEAD
+[未发布]: https://github.com/Jieay/dsh-tester/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Jieay/dsh-tester/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Jieay/dsh-tester/releases/tag/v0.1.0
