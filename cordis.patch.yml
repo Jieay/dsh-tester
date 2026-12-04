@@ -19,6 +19,12 @@
     - id: tester-usage
       name: '@jieay/dsh-tester/usage'
 
+    # ── 0b) `/tester-init` 命令（Host 层）──────────────────────────────────
+    # 在任意项目里输入 /tester-init，就把「前端验证」规则写进该项目的 AGENTS.md：
+    # 自动识别技术栈、dev 命令与端口，幂等写入（已存在不重复添加）。
+    - id: tester-init-command
+      name: '@jieay/dsh-tester/command'
+
     # ── 1) 可委派的测试子代理 ──────────────────────────────────────────────
     # `agentPreset` pins every child to the tester role.
     # `maxDepth: 2` 表示「允许委派到深度 2」：主会话（0）和它派出的子代理 /

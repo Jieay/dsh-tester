@@ -11,11 +11,13 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl } from '../lib/audit.js'
+import { composeRule, detectProject, hasRule, RULE_BEGIN, RULE_END, upsertRule } from '../lib/agents-rule.js'
+import { parseArgs } from '../command.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
@@ -247,6 +249,86 @@ test('capture trusts a screenshot file that was written before the error', async
   await browser.close()
   const second = await capture(page, artifacts, 'capture-once')
   assert.equal(second, first, 'existing file must be returned instead of an empty result')
+})
+
+test('hasRule detects both marked and hand-written rules', () => {
+  assert.equal(hasRule(''), false)
+  assert.equal(hasRule('# 项目约定\n\n随便写点东西'), false)
+  assert.equal(hasRule(`# 约定\n\n${RULE_BEGIN}\n## 前端验证\n${RULE_END}`), true)
+  // 老版本手写的没有标记，但提到委派工具，也算已配置，避免重复插入。
+  assert.equal(hasRule('改完前端必须用 `tester_subagent` 验证'), true)
+})
+
+test('upsertRule is idempotent and never duplicates the section', () => {
+  const section = `${RULE_BEGIN}\n## 前端验证\n版本一\n${RULE_END}\n`
+  const created = upsertRule('', section)
+  assert.equal(created.action, 'created')
+  assert.ok(created.text.includes(RULE_BEGIN))
+
+  const unchanged = upsertRule(created.text, section)
+  assert.equal(unchanged.action, 'unchanged', 'second run must not append again')
+  assert.equal(unchanged.text, created.text)
+
+  // 已有其他内容时追加，不覆盖原内容
+  const appended = upsertRule('# 我的项目约定\n\n用 pnpm。\n', section)
+  assert.equal(appended.action, 'appended')
+  assert.ok(appended.text.startsWith('# 我的项目约定'), 'existing content must be preserved')
+  assert.ok(appended.text.includes('用 pnpm。'))
+  assert.equal(appended.text.split(RULE_BEGIN).length - 1, 1, 'only one section')
+
+  // 带标记时刷新而不重复
+  const newer = `${RULE_BEGIN}\n## 前端验证\n版本二\n${RULE_END}\n`
+  const updated = upsertRule(created.text, newer)
+  assert.equal(updated.action, 'updated')
+  assert.ok(updated.text.includes('版本二'))
+  assert.ok(!updated.text.includes('版本一'))
+  assert.equal(updated.text.split(RULE_BEGIN).length - 1, 1)
+})
+
+test('composeRule fills detected facts and honours a url override', () => {
+  const facts = { framework: 'vite', devCommand: 'pnpm dev', port: 5173, credentialKeys: ['.env:TEST_ACCOUNT'], hasPackageJson: true, packageManager: 'pnpm', hasAgentsFile: false }
+  const text = composeRule(facts)
+  assert.ok(text.includes('http://127.0.0.1:5173'))
+  assert.ok(text.includes('pnpm dev'))
+  assert.ok(text.includes('TEST_ACCOUNT'))
+  assert.ok(text.includes('vite'))
+  // 显示用的地址必须和实际 dev 端口一致，否则用户会把测试指到错误端口
+  const overridden = composeRule(facts, 'http://localhost:9000')
+  assert.ok(overridden.includes('http://localhost:9000'))
+  assert.ok(!overridden.includes('127.0.0.1:5173'))
+})
+
+test('detectProject reads framework, scripts and env key names only', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-tester-proj-'))
+  try {
+    await writeFile(join(dir, 'package.json'), JSON.stringify({
+      name: 'demo',
+      packageManager: 'pnpm@9.0.0',
+      scripts: { dev: 'vite' },
+      devDependencies: { vite: '^5.0.0' },
+    }))
+    await writeFile(join(dir, 'vite.config.ts'), 'export default { server: { port: 8888 } }')
+    // 只应读出键名，值绝不能出现在结果里
+    await writeFile(join(dir, '.env'), 'TEST_ACCOUNT=someone\nTEST_PASSWORD=super-secret\nOTHER=x\n')
+    const facts = await detectProject(dir)
+    assert.equal(facts.framework, 'vite')
+    assert.equal(facts.devCommand, 'pnpm dev')
+    assert.equal(facts.packageManager, 'pnpm')
+    assert.equal(facts.port, 8888, 'vite config port wins over the framework default')
+    assert.ok(facts.credentialKeys.some((k) => k.endsWith('TEST_ACCOUNT')))
+    assert.ok(!JSON.stringify(facts).includes('super-secret'), 'credential values must never be read')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('parseArgs understands check, update and a url override', () => {
+  assert.deepEqual(parseArgs(''), { check: false, update: false, url: undefined, invalid: undefined })
+  assert.equal(parseArgs('--check').check, true)
+  assert.equal(parseArgs('--update').update, true)
+  assert.equal(parseArgs('http://localhost:5173').url, 'http://localhost:5173')
+  assert.equal(parseArgs('--check http://x.test').url, 'http://x.test')
+  assert.equal(parseArgs('--bogus').invalid, '--bogus')
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {
