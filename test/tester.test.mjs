@@ -15,7 +15,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { auditPages, resolveUrl, runFlow } from '../lib/run.js'
-import { looksLikeLoginUrl } from '../lib/audit.js'
+import { capture, looksLikeLoginUrl } from '../lib/audit.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
@@ -231,6 +231,22 @@ test('evidence lives under .dsh-tester/test-reports by default', () => {
   assert.equal(artifactDir('  ', '/proj'), '/proj/.dsh-tester/test-reports')
   // 显式配置仍然优先，方便把产物放到别处
   assert.equal(artifactDir('out/evidence', '/proj'), '/proj/out/evidence')
+})
+
+test('capture trusts a screenshot file that was written before the error', async () => {
+  // Playwright 偶尔「写盘成功却抛错」，旧实现会谎报 screenshot failed。
+  const { launchBrowser } = await import('../lib/browser.js')
+  const { browser } = await launchBrowser({ headless: true })
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.goto(`${fixture.baseUrl}/`)
+  const first = await capture(page, artifacts, 'capture-once')
+  assert.ok(existsSync(first), 'first capture should write a file')
+  // 关掉上下文后再拍同一路径：两次截图都会抛错，但文件已存在，应认文件。
+  await context.close()
+  await browser.close()
+  const second = await capture(page, artifacts, 'capture-once')
+  assert.equal(second, first, 'existing file must be returned instead of an empty result')
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {
