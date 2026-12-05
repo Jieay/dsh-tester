@@ -523,6 +523,32 @@ test('web_flow refuses the third call after two consecutive failures', async () 
   assert.equal(refusalFor(agent), '', 'success resets the streak')
 })
 
+test('an explicit screenshot step actually writes a file', async () => {
+  // 之前 capture(artifactsDir, stem) 把目录当 page 传，显式 screenshot 步骤从未成功过。
+  // 真实测试角色在靶子页面测试时发现。
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    steps: [{ action: 'screenshot', name: 'explicit-shot' }],
+    ...common(),
+  })
+  assert.equal(report.ok, true, JSON.stringify(report.steps))
+  assert.equal(report.steps[0].ok, true, `screenshot step must pass: ${report.steps[0].detail}`)
+  const dir = report.artifactsDir
+  assert.ok(existsSync(join(dir, 'explicit-shot.png')), 'explicit screenshot file must exist')
+})
+
+test('expectNoErrors fails on an uncaught exception even without console.error', async () => {
+  // 导出按钮抛 ReferenceError 时 console 里没有 error，之前断言却「通过」。
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/broken`,  // 页面脚本 undefinedFunction() 抛未捕获异常
+    steps: [{ action: 'expectNoErrors' }],
+    ...common(),
+  })
+  assert.equal(report.ok, false)
+  assert.equal(report.steps[0].ok, false)
+  assert.match(report.steps[0].detail, /uncaught|undefinedFunction/)
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',
