@@ -50,8 +50,8 @@
     "playwright-core": "^1.65.2"
   },
   "scripts": {
-    "test": "node --test",
-    "check": "node -e \"const{execFileSync}=require('node:child_process');const fs=require('node:fs');const root=fs.readdirSync('.').filter(f=>f.endsWith('.js'));const files=[...root,...fs.readdirSync('lib').filter(f=>f.endsWith('.js')).map(f=>'lib/'+f),...fs.readdirSync('scripts').filter(f=>f.endsWith('.mjs')).map(f=>'scripts/'+f)];for(const f of files) execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('checked '+files.length+' files')\"",
+    "test": "node --test test/tester.test.mjs",
+    "check": "node -e \"const{execFileSync}=require('node:child_process');const fs=require('node:fs');const list=d=>fs.existsSync(d)?fs.readdirSync(d).filter(f=>f.endsWith('.js')||f.endsWith('.mjs')).map(f=>d+'/'+f):[];const files=[...fs.readdirSync('.').filter(f=>f.endsWith('.js')),...list('lib'),...list('scripts'),...list('test'),...list('test/fixtures')];for(const f of files) execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('checked '+files.length+' files')\"",
     "prepublishOnly": "npm run check && npm test",
     "smoke:zentao": "node scripts/smoke-zentao.mjs"
   },

@@ -260,8 +260,16 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   })
   assert.ok(registered, 'usage plugin must register a prompt section')
   // 子代理默认叫 agent-N 分不清用途；规则要让主 agent 传有意义的 name
-  assert.match(registered.text, /tester-login/)
   assert.match(registered.text, /DUPLICATE_AGENT_NAME/)
+  // 委派四要素：少一项子代理就得猜
+  for (const key of ['功能描述', '相关文件路径', '入口 URL', '登录方式']) {
+    assert.ok(registered.text.includes(key), `usage rule must mention ${key}`)
+  }
+  // 大范围测试要两步委派：先要计划再执行
+  assert.match(registered.text, /两步委派/)
+  assert.match(registered.text, /先出测试计划/)
+  // 结论必须落到功能点，不能是「页面审计：通过」
+  assert.match(registered.text, /必须落到功能点/)
   assert.equal(registered.name, 'tester-usage')
   assert.equal(typeof registered.order, 'number')
 })
@@ -272,12 +280,14 @@ test('the frontend-verify-rules skill registers with routing metadata and real c
   assert.deepEqual(mod.inject, ['skills'])
   assert.equal(mod.SKILL_NAME, 'frontend-verify-rules')
 
-  let registered = null
+  // apply() 现在注册多个技能，按名字挑出这一个
+  const all = []
   const fakeCtx = {
-    skills: { register: (skill) => { registered = skill; return () => {} } },
+    skills: { register: (skill) => { all.push(skill); return () => {} } },
     effect: (fn) => { const disposer = fn(); assert.equal(typeof disposer, 'function') },
   }
   mod.apply(fakeCtx)
+  const registered = all.find((skill) => skill.name === 'frontend-verify-rules')
 
   assert.ok(registered, 'apply must register a skill')
   assert.equal(registered.name, 'frontend-verify-rules')
@@ -450,6 +460,34 @@ test('web_query warns when a returned selector is not unique', async () => {
   const syntheticMarkdown = queryReportMarkdown(synthetic, { inFolder: true })
   assert.ok(syntheticMarkdown.includes('不唯一'), 'ambiguous selectors must be flagged')
   assert.match(syntheticMarkdown, /2 处/)
+})
+
+test('the test-design-methods skill teaches the four-phase method', async () => {
+  const mod = await import('../skill.js')
+  const registered = []
+  mod.apply({
+    skills: { register: (skill) => { registered.push(skill); return () => {} } },
+    effect: (fn) => { assert.equal(typeof fn(), 'function') },
+  })
+  const names = registered.map((skill) => skill.name)
+  assert.deepEqual(names, ['frontend-verify-rules', 'test-design-methods'])
+
+  const design = registered.find((skill) => skill.name === 'test-design-methods')
+  // 四个阶段的顺序不能乱，必须都在正文里
+  for (const phase of ['阶段一：理解', '阶段二：计划', '阶段三：执行', '阶段四：报告']) {
+    assert.ok(design.content.includes(phase), `skill must cover ${phase}`)
+  }
+  // 关键纪律
+  assert.match(design.content, /不读代码\/需求，不开浏览器/)
+  assert.match(design.content, /连续失败 2 次必须停/)
+  assert.match(design.content, /预期 vs 实际/)
+  assert.match(design.content, /一条用例，一次 web_flow/)
+  // 两种使用模式都要讲
+  assert.match(design.content, /模式一/)
+  assert.match(design.content, /模式二/)
+  // 路由描述要让模型在「要开测」时加载它
+  assert.match(design.whenToUse, /测一下/)
+  assert.match(design.description, /测试计划/)
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {
