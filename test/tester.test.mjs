@@ -490,6 +490,39 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.description, /测试计划/)
 })
 
+test('web_flow refuses the third call after two consecutive failures', async () => {
+  // 模型在「再试一次」循环里会忘记规则——实测 6 轮重试都是换参数再猜。
+  // 这是硬保障：不依赖模型自觉。
+  // 直接测 index.js 里的计数逻辑，不经过 Cordis 装配（那样需要造一堆服务，容易静默跳过）。
+  const source = await readFile(new URL('../index.js', import.meta.url), 'utf8')
+  const start = source.indexOf('const FAILURE_STREAK_LIMIT')
+  const end = source.indexOf('/**\n * Read the plugin configuration')
+  assert.ok(start > 0 && end > start, 'counter block must exist in index.js')
+  const { refusalFor, recordFlowOutcome } = new Function(
+    `${source.slice(start, end)}; return { refusalFor, recordFlowOutcome }`,
+  )()
+
+  const agent = { session: 'streak-test' }
+  assert.equal(refusalFor(agent), '', 'fresh session is not blocked')
+
+  recordFlowOutcome(agent, { ok: false, steps: [{ ok: false, action: 'click', detail: 'timeout A' }] })
+  assert.equal(refusalFor(agent), '', 'one failure is allowed')
+
+  recordFlowOutcome(agent, { ok: false, steps: [{ ok: false, action: 'click', detail: 'timeout B' }] })
+  const refusal = refusalFor(agent)
+  assert.match(refusal, /已连续失败 2 次/)
+  assert.match(refusal, /timeout B/, 'refusal must name the last failure')
+  assert.match(refusal, /web_query/, 'refusal must tell the model how to recover')
+  assert.match(refusal, /换参数再试只是再猜一次/)
+
+  // 另一个会话不受影响
+  assert.equal(refusalFor({ session: 'other' }), '')
+
+  // 成功一次就清零
+  recordFlowOutcome(agent, { ok: true, steps: [] })
+  assert.equal(refusalFor(agent), '', 'success resets the streak')
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

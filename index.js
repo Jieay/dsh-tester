@@ -19,7 +19,7 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { artifactDir, auditPages, queryTarget, resolveUrl, runFlow } from './lib/run.js'
+import { artifactDir, auditPages, losslessJson, queryTarget, resolveUrl, runFlow } from './lib/run.js'
 import { auditReportMarkdown, flowReportMarkdown, queryReportMarkdown } from './lib/report.js'
 
 export const name = 'tester-tools'
@@ -72,6 +72,78 @@ function renderQuery(value) {
  */
 function renderFlow(value) {
   return [{ type: 'text', text: flowReportMarkdown(value) }]
+}
+
+/**
+ * 连续失败计数：按会话记录 `web_flow` 的连续失败次数。
+ *
+ * 为什么要有这个：模型在「再试一次」的循环里很容易忘记规则——实测真实任务里
+ * 同一个页面验了 6 轮、33 次调用，每轮都是「换个参数再试」，没有人停下来分析原因。
+ * 靠人设写规则不够，这里做硬保障：连续失败 2 次后，第 3 次调用直接拒绝。
+ *
+ * 成功一次就清零；会话闲置超过 STALE_MS 也清零，避免一次失败的会话永远被卡住。
+ */
+const FAILURE_STREAK_LIMIT = 2
+const STALE_MS = 30 * 60 * 1000
+/** @type {Map<string, {count: number, lastAt: number, lastError: string}>} */
+const failureStreaks = new Map()
+
+/**
+ * 取会话的失败计数键。
+ * @param {object} agent 执行工具的 agent。
+ * @returns {string} 计数键。
+ */
+function streakKeyOf(agent) {
+  const session = agent?.session
+  return typeof session === 'string' ? session : String(session?.id ?? 'unknown')
+}
+
+/**
+ * 记录一次 web_flow 结果。
+ * @param {object} agent 执行工具的 agent。
+ * @param {{ok: boolean, steps: Array<{ok: boolean, action: string, detail: string}>}} report 流程报告。
+ */
+function recordFlowOutcome(agent, report) {
+  const key = streakKeyOf(agent)
+  if (report.ok) {
+    failureStreaks.delete(key)
+    return
+  }
+  const previous = failureStreaks.get(key)
+  const count = (previous?.count ?? 0) + 1
+  const failed = report.steps.find((step) => !step.ok)
+  failureStreaks.set(key, {
+    count,
+    lastAt: Date.now(),
+    lastError: failed ? `${failed.action}: ${failed.detail}` : 'unknown',
+  })
+}
+
+/**
+ * 连续失败达到上限时，返回拒绝理由；否则返回空串。
+ * @param {object} agent 执行工具的 agent。
+ * @returns {string} 拒绝理由，空串表示可以继续。
+ */
+function refusalFor(agent) {
+  const key = streakKeyOf(agent)
+  const entry = failureStreaks.get(key)
+  if (!entry) return ''
+  if (Date.now() - entry.lastAt > STALE_MS) {
+    failureStreaks.delete(key)
+    return ''
+  }
+  if (entry.count < FAILURE_STREAK_LIMIT) return ''
+  return [
+    `已连续失败 ${entry.count} 次，本次调用被拒绝。`,
+    `上一次失败：${entry.lastError}`,
+    '',
+    '连续失败说明对页面的理解有误，换参数再试只是再猜一次。先做这三件事再继续：',
+    '1. 用 web_query 重新查 DOM，确认选择器真实存在、是否唯一、在哪个 frame；',
+    '2. 对照测试计划里的「预期」，判断是选择器写错，还是页面行为确实与预期不符（后者是 bug，记下来）；',
+    '3. 检查前置状态：登录态、当前页码、之前的操作是否把页面带到了别的状态。',
+    '',
+    '分析清楚后，把结论写进报告，再决定是继续、换用例、还是向调用方说明卡在哪里。',
+  ].join('\n')
 }
 
 /**
@@ -155,9 +227,11 @@ export function apply(ctx, config) {
       render: (_args, value) => renderFlow(value),
     },
     execute: async (args, exec) => {
+      const refusal = refusalFor(exec.agent)
+      if (refusal) throw new Error(refusal)
       const url = requireParam(args.url, 'url')
       if (!Array.isArray(args.steps)) throw new Error('steps must be an array')
-      return runFlow({
+      const report = await runFlow({
         url: resolveUrl(url),
         steps: args.steps,
         setupSteps: args.setupSteps,
@@ -169,6 +243,10 @@ export function apply(ctx, config) {
         artifactsDir: artifactDir(settings.artifactsDir, workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })
+      // 失败计数在返回前记录：无论 runFlow 正常返回还是抛错，都算一次结果。
+      const final = losslessJson(report)
+      recordFlowOutcome(exec.agent, final)
+      return final
     },
     isConcurrencySafe: () => true,
   }))
