@@ -662,6 +662,41 @@ test('web_query afterSteps lets the agent interact before reading the DOM', asyn
   assert.ok(report.frameCount >= 1)
 })
 
+test('tools never mutate the frozen arguments DSH hands them', async () => {
+  // DSH 把工具参数冻结后传入。上一版「全字段去 \r」对入参原地赋值，
+  // 导致 web_flow 整体不可用（Cannot assign to read only property 'action'），
+  // 测试角色只能自己写执行器绕过去。三个工具的 steps / setupSteps / afterSteps 都要能在冻结下入参下工作。
+  const freeze = (o) => { Object.freeze(o); return o }
+  const deepFreeze = (arr) => freeze(arr.map(freeze))
+
+  const flow = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    steps: deepFreeze([
+      { action: 'expectText', target: '\r#app\r', text: '订单\r 列表' },
+      { action: 'screenshot', name: 'frozen\r-shot' },
+    ]),
+    ...common(),
+  })
+  assert.equal(flow.ok, true, JSON.stringify(flow.steps))
+  assert.equal(flow.steps[0].ok, true, flow.steps[0].detail)
+
+  const query = await queryTarget({
+    url: `${fixture.baseUrl}/`,
+    setupSteps: deepFreeze([{ action: 'goto', url: `${fixture.baseUrl}/` }]),
+    afterSteps: deepFreeze([{ action: 'fill', target: '#app', value: 'x' }]).slice(0, 0),
+    selector: '#app',
+    ...common(),
+  })
+  assert.equal(query.ok, true)
+
+  const audit = await auditPages({
+    urls: [`${fixture.baseUrl}/`],
+    setupSteps: deepFreeze([{ action: 'goto', url: `${fixture.baseUrl}/` }]),
+    ...common(),
+  })
+  assert.equal(audit.ok, true)
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',
