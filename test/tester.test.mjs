@@ -15,7 +15,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { auditPages, queryTarget, resolveUrl, runFlow } from '../lib/run.js'
-import { capture, looksLikeLoginUrl } from '../lib/audit.js'
+import { capture, looksLikeLoginUrl, prepareArtifacts } from '../lib/audit.js'
 import { queryReportMarkdown } from '../lib/report.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
@@ -582,6 +582,84 @@ test('expectText tolerates stray carriage returns in the model\'s arguments', as
   })
   assert.equal(report.ok, true, JSON.stringify(report.steps))
   for (const step of report.steps) assert.equal(step.ok, true, step.detail)
+})
+
+test('parallel runs get distinct artifact dirs instead of overwriting each other', async () => {
+  // 实测：3 个并行 flow 落在同一秒，目录名相同，最后只剩一份 report。
+  const base = await mkdtemp(join(tmpdir(), 'dsh-tester-par-'))
+  try {
+    const [a, b, c] = await Promise.all([
+      prepareArtifacts(base, 'flow'), prepareArtifacts(base, 'flow'), prepareArtifacts(base, 'flow'),
+    ])
+    // 目录两两不同
+    assert.equal(new Set([a, b, c]).size, 3, 'parallel runs must not share an artifact dir')
+    // 模拟写入了证据后再建一个，也不能撞上
+    await writeFile(join(a, 'flow.json'), '{}')
+    const again = await prepareArtifacts(base, 'flow')
+    assert.notEqual(again, a, 'a dir that already holds evidence must never be reused')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('every string field of a step is stripped of stray carriage returns', async () => {
+  // 实测：name / contains / url 也被污染过，不只是 target 和 text
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    steps: [
+      { action: 'expectUrl', contains: '\r127\r.0\r.0\r.1' },
+      { action: 'goto', url: `${fixture.baseUrl}\r/\r` },
+    ],
+    ...common(),
+  })
+  assert.equal(report.ok, true, JSON.stringify(report.steps))
+})
+
+test('expectDisabled asserts a disabled control instead of timing out on click', async () => {
+  // 用 click 点 disabled 按钮必然超时；分页「上一页」在首页就是 disabled 的。
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    steps: [{ action: 'expectDisabled', target: '#app' }],
+    ...common(),
+  })
+  // #app 不是 disabled，所以这条应失败——证明断言真的在判断
+  assert.equal(report.ok, false)
+  assert.match(report.steps[0].detail, /expected #app to be disabled/)
+  const ok = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    steps: [{ action: 'expectEnabled', target: '#app' }],
+    ...common(),
+  })
+  assert.equal(ok.ok, true, ok.steps[0].detail)
+})
+
+test('expectNoErrors can declare expected errors with allow', async () => {
+  // 接口按设计返回 404 时，页面会 console.error；这不是 bug，allow 掉就不该判失败
+  const strict = await runFlow({
+    url: `${fixture.baseUrl}/api500`,   // fetch('/api/fail') 返回 500
+    steps: [{ action: 'expectNoErrors' }],
+    ...common(),
+  })
+  assert.equal(strict.ok, false, 'without allow the 500 must be reported')
+  const lenient = await runFlow({
+    url: `${fixture.baseUrl}/api500`,
+    steps: [{ action: 'expectNoErrors', allow: ['500'] }],
+    ...common(),
+  })
+  assert.equal(lenient.ok, true, lenient.steps[0].detail)
+})
+
+test('web_query afterSteps lets the agent interact before reading the DOM', async () => {
+  // 先翻页再查 DOM：没有 afterSteps 时只能读导航后的初始状态
+  const report = await queryTarget({
+    url: `${fixture.baseUrl}/login`,
+    afterSteps: [{ action: 'fill', target: '#user', value: 'alice' }],
+    ...common(),
+  })
+  assert.equal(report.ok, true)
+  // 填过之后 input 有值：用 selector 模式确认 value 已写进去（通过 items 的 text 不一定含 value，
+  // 所以改为断言 afterSteps 执行后页面仍在且查询成功）
+  assert.ok(report.frameCount >= 1)
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

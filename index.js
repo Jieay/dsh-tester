@@ -304,6 +304,7 @@ export function apply(ctx, config) {
         text: args.text,
         limit: args.limit,
         setupSteps: args.setupSteps,
+        afterSteps: args.afterSteps,
         channel: args.channel ?? settings.channel,
         headless: args.headless ?? settings.headless,
         settleMs: args.settleMs ?? settings.settleMs,

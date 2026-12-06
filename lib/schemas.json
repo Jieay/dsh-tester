@@ -286,7 +286,7 @@
     }
   },
   "web_flow": {
-    "description": "在真实 Chromium 浏览器里执行一条声明的用户旅程——打开、点击、填表、提交——并报告是哪一步断的。每一步是一个动作或一条断言，结果里包含页面 console 报错、失败请求、HTTP ≥ 400 响应、截图，以及白屏判定。",
+    "description": "在真实 Chromium 浏览器里执行一条声明的用户旅程——打开、点击、填表、提交——并报告是哪一步断的。每一步是一个动作或一条断言，结果里包含页面 console 报错、失败请求、HTTP ≥ 400 响应、截图，以及白屏判定。 断言类动作：expectVisible / expectHidden / expectDisabled / expectEnabled / expectText / expectUrl / expectValue / expectNoErrors（可用 allow 声明预期内的错误模式，如 [\"404\"]）。",
     "timeoutMs": 300000,
     "parameters": {
       "type": "object",
@@ -297,7 +297,7 @@
         },
         "steps": {
           "type": "array",
-          "description": "按顺序执行的旅程。某一步通常紧接着上一步，不需要显式 `goto`。",
+          "description": "按顺序执行的旅程。某一步通常紧接着上一步，不需要显式 `goto`。 每个字符串字段里的回车符会被自动忽略。点击 disabled 元素会超时，请改用 expectDisabled。",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -558,7 +558,7 @@
           "items": {
             "type": "object"
           },
-          "description": "查询前执行的步骤（例如登录），语法与 web_flow 的 steps 相同。"
+          "description": "导航之前执行的步骤（例如登录），语法与 web_flow 的 steps 相同。"
         },
         "settleMs": {
           "type": "integer",
@@ -579,6 +579,13 @@
         "artifactsDir": {
           "type": "string",
           "description": "证据目录，默认 .dsh-tester/test-reports。"
+        },
+        "afterSteps": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "导航之后、查询之前执行的步骤：先翻页/展开面板/点按钮，再读 DOM。语法同 steps。"
         }
       },
       "required": [
