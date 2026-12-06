@@ -697,6 +697,27 @@ test('tools never mutate the frozen arguments DSH hands them', async () => {
   assert.equal(audit.ok, true)
 })
 
+test('web_query strips carriage returns from selector and text', async () => {
+  // 实测：selector 带了 4 个 \r 导致 0 命中，而 web_flow 路径早就清了。
+  const report = await queryTarget({
+    url: `${fixture.baseUrl}/`,
+    selector: '\r\r#app\r\r',
+    ...common(),
+  })
+  assert.equal(report.totalMatches, 1, `expected 1 match, got ${report.totalMatches}`)
+})
+
+test('the schema enum advertises every supported action', async () => {
+  // 动作实现了但 schema 枚举没写，模型在工具描述里就看不到它（expectDisabled 曾如此）。
+  const schemas = JSON.parse(await readFile(new URL('../lib/schemas.json', import.meta.url), 'utf8'))
+  const flowSource = await readFile(new URL('../lib/flow.js', import.meta.url), 'utf8')
+  const declared = [...flowSource.matchAll(/^  '(\w+)'',$/gm)].map((m) => m[1])
+  const advertised = schemas.web_flow.parameters.properties.steps.items.properties.action.enum
+  for (const action of declared) {
+    assert.ok(advertised.includes(action), `action ${action} is implemented but missing from the schema enum`)
+  }
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

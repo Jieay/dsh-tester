@@ -317,6 +317,8 @@
                   "waitFor",
                   "expectVisible",
                   "expectHidden",
+                  "expectEnabled",
+                  "expectDisabled",
                   "expectText",
                   "expectValue",
                   "expectUrl",
