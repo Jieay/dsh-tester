@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>新建工单</title><link rel="stylesheet" href="/src/pages/app.css"></head>
+<body>
+<p><a href="/src/pages/index.html" data-testid="back">← 返回列表</a></p>
+<h1>新建工单</h1>
+<form id="form">
+  <label>标题（2–50 字）<input id="title" data-testid="title"></label>
+  <label>描述<textarea id="desc" data-testid="desc"></textarea></label>
+  <label>优先级<select id="priority" data-testid="priority"><option value="P2" selected>P2 普通</option><option value="P1">P1 高</option><option value="P0">P0 紧急</option></select></label>
+  <label>指派人<input id="assignee" data-testid="assignee" placeholder="留空则未指派"></label>
+  <button type="submit" data-testid="submit">创建</button>
+</form>
+<div class="error" id="error" data-testid="error"></div>
+<script type="module" src="/src/pages/new.js"></script>
+</body>
+</html>

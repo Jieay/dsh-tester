@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>工单列表</title>
+<link rel="stylesheet" href="/src/pages/app.css">
+</head>
+<body>
+<h1>工单管理</h1>
+<div class="toolbar">
+  <select id="status" data-testid="status"><option value="">全部状态</option><option value="open">待处理</option><option value="pending">处理中</option><option value="closed">已关闭</option></select>
+  <select id="priority" data-testid="priority"><option value="">全部优先级</option><option value="P0">P0 紧急</option><option value="P1">P1 高</option><option value="P2">P2 普通</option></select>
+  <input id="keyword" placeholder="搜索标题" data-testid="keyword">
+  <button id="search" data-testid="search">搜索</button>
+  <select id="perPage" data-testid="perPage"><option value="10">10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option></select>
+  <a href="/src/pages/new.html" data-testid="new">新建工单</a>
+</div>
+<div id="list"></div>
+<div class="pager">
+  <button id="prev" data-testid="prev">上一页</button>
+  <span id="pageInfo" data-testid="pageInfo"></span>
+  <button id="next" data-testid="next">下一页</button>
+</div>
+<script type="module" src="/src/pages/list.js"></script>
+</body>
+</html>

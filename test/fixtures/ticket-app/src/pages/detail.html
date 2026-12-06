@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>工单详情</title><link rel="stylesheet" href="/src/pages/app.css"></head>
+<body>
+<p><a href="/src/pages/index.html" data-testid="back">← 返回列表</a></p>
+<h1 id="title" data-testid="title"></h1>
+<div class="toolbar">
+  <label>状态 <select id="status" data-testid="status"></select></label>
+  <label>优先级 <select id="priority" data-testid="priority"></select></label>
+  <button id="save" data-testid="save">保存</button>
+</div>
+<p id="desc" data-testid="desc"></p>
+<h2>备注</h2>
+<ul id="notes" data-testid="notes"></ul>
+<input id="noteText" placeholder="添加备注" data-testid="noteText"><button id="addNote" data-testid="addNote">添加</button>
+<div class="error" id="error" data-testid="error"></div>
+<div class="toast" id="toast"></div>
+<script type="module" src="/src/pages/detail.js"></script>
+</body>
+</html>
