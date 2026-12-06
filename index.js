@@ -85,7 +85,18 @@ function renderFlow(value) {
  */
 const FAILURE_STREAK_LIMIT = 2
 const STALE_MS = 30 * 60 * 1000
-/** @type {Map<string, {count: number, lastAt: number, lastError: string}>} */
+/**
+ * 一批并行调用视为「一次尝试」的时间窗。
+ *
+ * 模型经常一次并行发 3 个 web_flow（R01/R02/R03）。三个同时失败不代表「连续失败 3 次」，
+ * 而是「一批失败」——实测就是这样被一下封死，模型之后做对了所有事也放不出来。
+ * 落在 BATCH_WINDOW_MS 内的失败合并成一次。
+ *
+ * 窗口必须窄：同一轮并行调用在 1–2 秒内全部返回，而模型「想了想再重试」通常间隔
+ * 30 秒以上。窗口太宽会把真正的连续重试也合并掉，熔断就永远触发不了（实测 20 秒就出过这事）。
+ */
+const BATCH_WINDOW_MS = 5 * 1000
+/** @type {Map<string, {count: number, lastAt: number, lastError: string, blockedAt: number}>} */
 const failureStreaks = new Map()
 
 /**
@@ -103,24 +114,29 @@ function streakKeyOf(agent) {
  * @param {object} agent 执行工具的 agent。
  * @param {{ok: boolean, steps: Array<{ok: boolean, action: string, detail: string}>}} report 流程报告。
  */
-function recordFlowOutcome(agent, report) {
+function recordFlowOutcome(agent, report, at = Date.now()) {
   const key = streakKeyOf(agent)
   if (report.ok) {
     failureStreaks.delete(key)
     return
   }
+  const now = at
   const previous = failureStreaks.get(key)
-  const count = (previous?.count ?? 0) + 1
   const failed = report.steps.find((step) => !step.ok)
-  failureStreaks.set(key, {
-    count,
-    lastAt: Date.now(),
-    lastError: failed ? `${failed.action}: ${failed.detail}` : 'unknown',
-  })
+  const lastError = failed ? `${failed.action}: ${failed.detail}` : 'unknown'
+  // 同一批次内的失败不累加，只更新错误信息
+  if (previous && now - previous.lastAt < BATCH_WINDOW_MS) {
+    failureStreaks.set(key, { ...previous, lastAt: now, lastError })
+    return
+  }
+  failureStreaks.set(key, { count: (previous?.count ?? 0) + 1, lastAt: now, lastError, blockedAt: 0 })
 }
 
 /**
  * 连续失败达到上限时，返回拒绝理由；否则返回空串。
+ *
+ * 拒绝不是死路：模型按指引做了恢复动作（重新查 DOM），就应当放行。
+ * 靠 recoveryCount 记录「查过 DOM」这件事，下一次调用允许通过并清零计数。
  * @param {object} agent 执行工具的 agent。
  * @returns {string} 拒绝理由，空串表示可以继续。
  */
@@ -133,17 +149,33 @@ function refusalFor(agent) {
     return ''
   }
   if (entry.count < FAILURE_STREAK_LIMIT) return ''
+  if (entry.recovered) {
+    // 模型已经按指引查过 DOM，放行这一次；成功会清零，再失败重新计数
+    failureStreaks.set(key, { ...entry, count: 0, recovered: false })
+    return ''
+  }
   return [
     `已连续失败 ${entry.count} 次，本次调用被拒绝。`,
     `上一次失败：${entry.lastError}`,
     '',
-    '连续失败说明对页面的理解有误，换参数再试只是再猜一次。先做这三件事再继续：',
-    '1. 用 web_query 重新查 DOM，确认选择器真实存在、是否唯一、在哪个 frame；',
-    '2. 对照测试计划里的「预期」，判断是选择器写错，还是页面行为确实与预期不符（后者是 bug，记下来）；',
-    '3. 检查前置状态：登录态、当前页码、之前的操作是否把页面带到了别的状态。',
+    '连续失败说明对页面的理解有误，换参数再试只是再猜一次。先做这件事再继续：',
+    '调用 web_query 重新查 DOM（确认选择器真实存在、是否唯一、在哪个 frame）。查完之后本次调用会被放行。',
+    '同时对照测试计划里的「预期」，判断是选择器写错（测试代码问题），还是页面行为确实与预期不符（后者是 bug，记下来）。',
     '',
-    '分析清楚后，把结论写进报告，再决定是继续、换用例、还是向调用方说明卡在哪里。',
+    '如果是你自己传的参数有误（例如字符串里混进了多余字符），修正后重跑即可。',
   ].join('\n')
+}
+
+/**
+ * 模型调用过 web_query 视为执行了恢复动作，解除当前的拒绝状态。
+ * @param {object} agent 执行工具的 agent。
+ */
+function markRecovered(agent) {
+  const key = streakKeyOf(agent)
+  const entry = failureStreaks.get(key)
+  if (entry && entry.count >= FAILURE_STREAK_LIMIT) {
+    failureStreaks.set(key, { ...entry, recovered: true })
+  }
 }
 
 /**
@@ -262,6 +294,8 @@ export function apply(ctx, config) {
       render: (_args, value) => renderQuery(value),
     },
     execute: async (args, exec) => {
+      // 查 DOM 是失败熔断的恢复动作：查过就放行下一次 web_flow。
+      markRecovered(exec.agent)
       const raw = requireParam(args.url, 'url')
       const resolved = args.baseUrl ? resolveUrl(raw, args.baseUrl) : resolveUrl(raw)
       return queryTarget({

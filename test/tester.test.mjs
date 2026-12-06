@@ -498,17 +498,19 @@ test('web_flow refuses the third call after two consecutive failures', async () 
   const start = source.indexOf('const FAILURE_STREAK_LIMIT')
   const end = source.indexOf('/**\n * Read the plugin configuration')
   assert.ok(start > 0 && end > start, 'counter block must exist in index.js')
-  const { refusalFor, recordFlowOutcome } = new Function(
-    `${source.slice(start, end)}; return { refusalFor, recordFlowOutcome }`,
+  const { refusalFor, recordFlowOutcome, markRecovered } = new Function(
+    `${source.slice(start, end)}; return { refusalFor, recordFlowOutcome, markRecovered }`,
   )()
 
   const agent = { session: 'streak-test' }
   assert.equal(refusalFor(agent), '', 'fresh session is not blocked')
 
-  recordFlowOutcome(agent, { ok: false, steps: [{ ok: false, action: 'click', detail: 'timeout A' }] })
+  const t0 = Date.now()
+  recordFlowOutcome(agent, { ok: false, steps: [{ ok: false, action: 'click', detail: 'timeout A' }] }, t0)
   assert.equal(refusalFor(agent), '', 'one failure is allowed')
 
-  recordFlowOutcome(agent, { ok: false, steps: [{ ok: false, action: 'click', detail: 'timeout B' }] })
+  // 真正的「连续失败」：模型想了想再重试，间隔远超批次窗口
+  recordFlowOutcome(agent, { ok: false, steps: [{ ok: false, action: 'click', detail: 'timeout B' }] }, t0 + 60_000)
   const refusal = refusalFor(agent)
   assert.match(refusal, /已连续失败 2 次/)
   assert.match(refusal, /timeout B/, 'refusal must name the last failure')
@@ -521,6 +523,24 @@ test('web_flow refuses the third call after two consecutive failures', async () 
   // 成功一次就清零
   recordFlowOutcome(agent, { ok: true, steps: [] })
   assert.equal(refusalFor(agent), '', 'success resets the streak')
+
+  // 并行一批的多次失败只算一次：模型常一次并行发 3 个 flow，同时失败不代表「连续失败 3 次」。
+  // 实测就这样被封死，之后做对了所有事也放不出来。
+  const batch = { session: 'streak-batch' }
+  const fail = (detail, at) => recordFlowOutcome(batch, { ok: false, steps: [{ ok: false, action: 'click', detail }] }, at)
+  const t1 = Date.now()
+  for (let i = 0; i < 3; i += 1) fail(`parallel ${i}`, t1 + i * 1000)      // 同一批次，几秒内
+  assert.equal(refusalFor(batch), '', 'three parallel failures count as ONE attempt, not three')
+
+  // 超出批次窗口后的失败才算下一次
+  fail('second attempt', t1 + 60 * 1000)
+  assert.match(refusalFor(batch), /已连续失败 2 次/)
+  assert.match(refusalFor(batch), /web_query/)
+  markRecovered(batch)
+  assert.equal(refusalFor(batch), '', 'after web_query the next call must be let through')
+  // 放行后计数已清零，但再失败要重新计数（不是永久免死）
+  fail('again', t1 + 120 * 1000)
+  assert.equal(refusalFor(batch), '', 'count reset after release; one failure is allowed again')
 })
 
 test('an explicit screenshot step actually writes a file', async () => {
@@ -547,6 +567,21 @@ test('expectNoErrors fails on an uncaught exception even without console.error',
   assert.equal(report.ok, false)
   assert.equal(report.steps[0].ok, false)
   assert.match(report.steps[0].detail, /uncaught|undefinedFunction/)
+})
+
+test('expectText tolerates stray carriage returns in the model\'s arguments', async () => {
+  // 实测：模型偶尔会在参数里每个空格前插入 \r（`第\r 1\r /\r 4\r 页`），
+  // 页面可见文本里不可能有 \r，不应因此判失败——还可能连带触发失败熔断。
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    steps: [
+      { action: 'expectText', text: '订单\r 列\r 表' },
+      { action: 'expectText', target: '\r#app\r', text: '订\r 单列表' },
+    ],
+    ...common(),
+  })
+  assert.equal(report.ok, true, JSON.stringify(report.steps))
+  for (const step of report.steps) assert.equal(step.ok, true, step.detail)
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {
