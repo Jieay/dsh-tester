@@ -718,6 +718,20 @@ test('the schema enum advertises every supported action', async () => {
   }
 })
 
+test('losslessJson rejects negative zero like the DSH validator does', async () => {
+  // getBoundingClientRect() 对贴着视口顶部的元素返回 -0；DSH 的 isJsonValue 明确拒绝 -0。
+  // 只在特定页面触发（禅道「全部事项」标签 y=0），夹具里复现不了，所以直接构造。
+  const { losslessJson } = await import('../lib/run.js')
+  const { isJsonValue } = await import(process.env.DSH_VALUES ?? '/Users/jieay/.nvm/versions/node/v24.22.2/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-util-values/lib/index.js')
+  const dirty = { items: [{ rect: [759, -0, 56, 48], text: 'x' }], nested: { deep: [-0] }, n: NaN }
+  assert.equal(isJsonValue(dirty), false, 'sanity: raw -0 must be rejected by the real validator')
+  const clean = losslessJson(dirty)
+  assert.equal(isJsonValue(clean), true)
+  assert.equal(clean.items[0].rect[1], null)
+  assert.equal(clean.nested.deep[0], null)
+  assert.equal(clean.n, null)
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

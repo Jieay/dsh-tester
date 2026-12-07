@@ -5,6 +5,30 @@
 
 ## [未发布]
 
+## [0.7.2] - 2026-12-07
+
+### 修复（真实任务日志发现）
+
+- **`web_query` 报 `not lossless JSON`，根因是 `-0`（负零）。** DSH 的 `isJsonValue` 拒绝
+  `Object.is(v, -0)`，而 `getBoundingClientRect()` 对贴着视口顶部的元素会返回 `-0`——
+  禅道「全部事项」标签正好 y=0。只在特定页面触发，夹具复现不了。
+  `losslessJson` 之前只处理了 `NaN`/`Infinity`，现在一并处理 `-0`。
+- `make release` 测试跑两遍：`npm publish` 自动触发 `prepublishOnly` 钩子，和 `publish.mjs` 重复。
+  现在 `publish.mjs` 设 `PUBLISH_CHECKS_DONE`，钩子看到就跳过；直接 `npm publish` 仍由钩子兜底。
+- `make release` 不再依赖 `check`（内部已含），新增 `make release-fast` 跳过测试套件。
+
+### 真实使用观察（12/7 三次委派）
+
+主 agent 委派时**四要素全齐**（功能描述 / 文件路径 / 入口 URL / 登录方式指向文件而非明文）。
+三个测试子代理都加载了 `test-design-methods`，读源码、出报告、区分事实与推断。
+
+一个值得注意的现象：测禅道 BI 这种复杂模块（Vue dtable + picker 下拉 + iframe 嵌套）时，
+`web_flow` 的声明式步骤搞不定 picker 弹层，测试角色**自己写了一套 Playwright 脚本**绕过去，
+25 分钟产出 12 条判据逐项对照的高质量报告，发现 2 个真实风险项。
+这是工具能力的边界，不是模型的错——它换了条路把测试做完了。
+
+测试 42 → 43。
+
 ## [0.7.1] - 2026-12-07
 
 ### 新增
