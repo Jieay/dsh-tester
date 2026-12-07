@@ -261,8 +261,12 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.ok(registered, 'usage plugin must register a prompt section')
   // 子代理默认叫 agent-N 分不清用途；规则要让主 agent 传有意义的 name
   assert.match(registered.text, /DUPLICATE_AGENT_NAME/)
+  // RULES 是模板字符串，markdown 反引号必须转义，否则字符串被截断——已经踩过三次。
+  // 渲染后必须首尾完整，且包含 expectUrl 那句（它在末尾附近，截断会丢）。
+  assert.ok(registered.text.startsWith('## 前端验证'), 'RULES must start intact')
+  assert.ok(registered.text.trimEnd().endsWith('的报告。'), 'RULES must end intact（截断会丢掉最后一句）')
   // 委派四要素：少一项子代理就得猜
-  for (const key of ['功能描述', '相关文件路径', '入口 URL', '登录方式']) {
+  for (const key of ['功能描述', '相关文件路径', '入口 URL', '登录方式', '项目根目录']) {
     assert.ok(registered.text.includes(key), `usage rule must mention ${key}`)
   }
   // 大范围测试要两步委派：先要计划再执行
