@@ -1019,6 +1019,25 @@ test('without keepSession each flow gets a fresh browser and nothing is cached',
   assert.equal(sessionCount(), 0, 'default behaviour must not cache anything')
 })
 
+test('an unspecified channel does not evict the cached session', async () => {
+  // 基准实测：entry.channel='chrome' 而调用方 channel=undefined，之前直接比不等就关掉缓存，
+  // 登录 4 次、复用完全没生效。
+  const agent = { session: 'channel-evict' }
+  try {
+    const a = await acquireContext({ keepSession: true, agent, headless: true })
+    await a.release()
+    const b = await acquireContext({ keepSession: true, agent, headless: true })
+    assert.equal(b.context, a.context, 'same session must reuse the context when channel is unspecified')
+    await b.release()
+    // 显式指定不同通道才关
+    const c = await acquireContext({ keepSession: true, agent, headless: true, channel: a.channel })
+    assert.equal(c.context, a.context, 'same explicit channel must reuse')
+    await c.release()
+  } finally {
+    await releaseSession(agent)
+  }
+})
+
 test('sessions are isolated per agent', async () => {
   const A = { session: 'iso-a' }, B = { session: 'iso-b' }
   try {
