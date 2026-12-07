@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>任务看板</title><link rel="stylesheet" href="/src/app.css"></head>
+<body>
+<h1>任务看板</h1>
+<div class="filters">
+  <div class="picker" id="status-picker" data-testid="status-picker">
+    <button class="picker-trigger" data-testid="status-trigger">全部状态 ▾</button>
+      <div class="picker-item" data-value="todo">待办</div>
+      <div class="picker-item" data-value="doing">进行中</div>
+      <div class="picker-item" data-value="done">已完成</div>
+    </div>
+  </div>
+  <div class="picker" id="pri-picker" data-testid="pri-picker">
+    <button class="picker-trigger" data-testid="pri-trigger">全部优先级 ▾</button>
+      <div class="picker-item" data-value="P0">P0</div>
+      <div class="picker-item" data-value="P1">P1</div>
+      <div class="picker-item" data-value="P2">P2</div>
+    </div>
+  </div>
+</div>
+<div id="list"></div>
+<script type="module" src="/src/app.js"></script>
+</body></html>
