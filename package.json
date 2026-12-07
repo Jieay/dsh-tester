@@ -52,7 +52,7 @@
   "scripts": {
     "test": "node --test test/tester.test.mjs",
     "check": "node -e \"const{execFileSync}=require('node:child_process');const fs=require('node:fs');const list=d=>fs.existsSync(d)?fs.readdirSync(d).filter(f=>f.endsWith('.js')||f.endsWith('.mjs')).map(f=>d+'/'+f):[];const files=[...fs.readdirSync('.').filter(f=>f.endsWith('.js')),...list('lib'),...list('scripts'),...list('test'),...list('test/fixtures')];for(const f of files) execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('checked '+files.length+' files')\"",
-    "prepublishOnly": "npm run check && npm test",
+    "prepublishOnly": "node -e \"if(process.env.PUBLISH_CHECKS_DONE){console.log('prepublishOnly: publish.mjs 已完成检查，跳过');process.exit(0)}require('node:child_process').execSync('npm run check && npm test',{stdio:'inherit'})\"",
     "smoke:zentao": "node scripts/smoke-zentao.mjs",
     "release": "node scripts/publish.mjs",
     "publish:check": "node scripts/publish.mjs --check"

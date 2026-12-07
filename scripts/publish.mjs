@@ -137,7 +137,9 @@ async function main() {
   // ── 6. 发布 ──────────────────────────────────────────
   step('npm publish')
   console.log(c.dim('  账号开了 2FA 时 npm 会打印一个链接，在浏览器里确认即可；这里会等你。'))
-  const pub = npm(['publish'], { allowFail: true, inherit: true })
+  // 上面第 5 步已经跑过 check + test；npm 的 prepublishOnly 钩子看到这个变量就跳过，
+  // 否则测试套件会跑两遍（实测 71 秒 × 2）。直接 npm publish 的人仍由钩子兜底。
+  const pub = npm(['publish'], { allowFail: true, inherit: true, env: { ...process.env, PUBLISH_CHECKS_DONE: '1' } })
   if (pub.status !== 0) {
     fail(`publish 失败（exit ${pub.status}）。常见原因：浏览器里没完成 2FA 确认；或版本已存在。`)
   }
