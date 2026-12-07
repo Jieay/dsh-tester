@@ -1,0 +1,12 @@
+body{font-family:-apple-system,sans-serif;margin:24px;color:#1f2328}
+.filters{display:flex;gap:8px;margin-bottom:16px}
+select,input,textarea,button{padding:6px 10px;font-size:14px;margin:4px 0}
+label{display:block;margin:8px 0}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #d0d7de;padding:8px 10px;font-size:14px;text-align:left}
+th{background:#f6f8fa}
+.error{color:#cf222e;min-height:20px;margin:8px 0}
+.badge{padding:2px 8px;border-radius:10px;font-size:12px}
+.badge.draft{background:#ddf4ff}.badge.submitted{background:#fff8c5}.badge.approved{background:#dafbe1}.badge.rejected{background:#ffebe9}
+.empty{padding:32px;text-align:center;color:#656d76}
+.toast{position:fixed;bottom:24px;right:24px;background:#1a7f37;color:#fff;padding:10px 14px;border-radius:6px;display:none}

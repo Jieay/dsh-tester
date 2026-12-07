@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>报销申请</title><link rel="stylesheet" href="/src/app.css"></head>
+<body>
+<h1>报销申请</h1>
+<div class="filters">
+  <select id="status" data-testid="status"><option value="">全部状态</option><option value="draft">草稿</option><option value="submitted">已提交</option><option value="approved">已批准</option><option value="rejected">已驳回</option></select>
+  <button id="new" data-testid="new">新建报销</button>
+</div>
+<div id="list"></div>
+
+<form id="form" hidden>
+  <h2 id="formTitle">新建报销</h2>
+  <label>类型 <select id="type" data-testid="type"><option value="">请选择</option><option value="差旅">差旅</option><option value="餐饮">餐饮</option><option value="办公">办公</option><option value="其他">其他</option></select></label>
+  <label>金额 <input id="amount" data-testid="amount" type="number" step="0.01" placeholder="0.00"></label>
+  <label>日期 <input id="date" data-testid="date" type="date" min="2024-01-01"></label>
+  <label>备注 <textarea id="note" data-testid="note"></textarea></label>
+  <button type="button" id="save" data-testid="save">保存草稿</button>
+  <button type="button" id="submit" data-testid="submit">保存并提交</button>
+  <button type="button" id="cancel" data-testid="cancel">取消</button>
+</form>
+
+<div class="error" id="error" data-testid="error"></div>
+<div id="detail"></div>
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>
