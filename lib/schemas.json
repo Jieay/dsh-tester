@@ -110,6 +110,10 @@
         "timeoutMs": {
           "type": "integer",
           "description": "每次导航的超时，单位毫秒；默认 30000。"
+        },
+        "projectDir": {
+          "type": "string",
+          "description": "被测项目的根目录（知识目录 .dsh-tester/knowledge/ 在它下面）。被测项目不是当前会话目录时必须传，否则找不到经验。"
         }
       },
       "required": [
@@ -273,6 +277,13 @@
             "pages",
             "failed"
           ]
+        },
+        "knowledge": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "项目里和被测 URL 相关的测试经验（.dsh-tester/knowledge/）。有就先读，别重复踩坑。"
         }
       },
       "required": [
@@ -415,6 +426,10 @@
             "type": "object"
           },
           "description": "流程开始前执行的步骤（例如登录），语法与 steps 相同。登录放在这里，steps 只写被测业务操作。"
+        },
+        "projectDir": {
+          "type": "string",
+          "description": "被测项目的根目录（知识目录 .dsh-tester/knowledge/ 在它下面）。被测项目不是当前会话目录时必须传，否则找不到经验。"
         }
       },
       "required": [
@@ -521,6 +536,13 @@
         "setup": {
           "type": "object",
           "description": "前置步骤的执行结果（ok 与逐条明细）。"
+        },
+        "knowledge": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "项目里和被测 URL 相关的测试经验（.dsh-tester/knowledge/）。有就先读，别重复踩坑。"
         }
       },
       "required": [
@@ -601,6 +623,10 @@
             "type": "object"
           },
           "description": "导航之后、查询之前执行的步骤：先翻页/展开面板/点按钮，再读 DOM。语法同 steps。"
+        },
+        "projectDir": {
+          "type": "string",
+          "description": "被测项目的根目录（知识目录 .dsh-tester/knowledge/ 在它下面）。被测项目不是当前会话目录时必须传，否则找不到经验。"
         }
       },
       "required": [
@@ -675,6 +701,13 @@
         },
         "artifactsDir": {
           "type": "string"
+        },
+        "knowledge": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "项目里和被测 URL 相关的测试经验（.dsh-tester/knowledge/）。有就先读，别重复踩坑。"
         }
       },
       "required": [
@@ -722,6 +755,10 @@
         "entry": {
           "type": "object",
           "description": "write：{ url, title, why, code, verifiedAt, source }。title 一句话；why 为什么原语不行；code 可直接放进 script 动作的代码；verifiedAt 被测系统版本+日期；source 报告目录名。"
+        },
+        "projectDir": {
+          "type": "string",
+          "description": "被测项目根目录。不传用会话工作目录；被测项目在子目录时必须传。"
         }
       }
     },

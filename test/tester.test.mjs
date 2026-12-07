@@ -849,6 +849,49 @@ test('knowledge dir is created with a README even on first run', async () => {
   }
 })
 
+test('every tool output declares the knowledge field in its schema', async () => {
+  // 实测：run.js 给 report 加了 knowledge，但 outputSchema 是 additionalProperties:false 没声明，
+  // web_flow 12 次调用全部报 schema 错误，结果回不来。
+  const schemas = JSON.parse(await readFile(new URL('../lib/schemas.json', import.meta.url), 'utf8'))
+  for (const tool of ['web_flow', 'web_audit', 'web_query']) {
+    const props = schemas[tool].outputSchema.properties
+    assert.ok(props.knowledge, `${tool} must declare knowledge in outputSchema`)
+    assert.ok(schemas[tool].parameters.properties.projectDir, `${tool} must accept projectDir`)
+  }
+  assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
+})
+
+test('a refused script is not a failure for the circuit breaker', async () => {
+  // 实测死锁：原语全通过 → script 被「原语没失败过」拒绝 → 被拒算失败 → 熔断。
+  // 被拒是规则在起作用，不是测试失败。
+  const source = await readFile(new URL('../index.js', import.meta.url), 'utf8')
+  const start = source.indexOf('const FAILURE_STREAK_LIMIT')
+  const end = source.indexOf('/**\n * Read the plugin configuration')
+  const { refusalFor, recordFlowOutcome } = new Function(source.slice(start, end) + '; return { refusalFor, recordFlowOutcome }')()
+  const agent = { session: 'refused-script' }
+  const refused = { ok: false, steps: [{ ok: true, action: 'click' }, { ok: false, action: 'script', detail: 'script 只能在原语（click/fill/select/expect*）至少失败过一次之后使用。' }] }
+  for (let i = 0; i < 4; i += 1) recordFlowOutcome(agent, refused, Date.now() + i * 60_000)
+  assert.equal(refusalFor(agent), '', 'four refused scripts must not trip the breaker')
+})
+
+test('knowledge is found via projectDir even when cwd is elsewhere', async () => {
+  // 实测：被测项目在子目录，会话 cwd 下没有 knowledge/，web_knowledge 返回「无」。
+  const { knowledgeTarget } = await import('../lib/run.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-proj-'))
+  const elsewhere = await mkdtemp(join(tmpdir(), 'dsh-tester-cwd-'))
+  try {
+    await knowledgeTarget({ workingDirectory: proj, mode: 'write', entry: {
+      url: 'http://x/index.php?m=a&f=b', title: 't', why: 'w', code: 'c', verifiedAt: 'v', source: 's' } })
+    const wrongRoot = await knowledgeTarget({ workingDirectory: elsewhere, urls: ['http://x/index.php?m=a&f=b'] })
+    assert.equal(wrongRoot.count, 0, 'cwd elsewhere must not find it (sanity)')
+    const rightRoot = await knowledgeTarget({ workingDirectory: proj, urls: ['http://x/index.php?m=a&f=b'] })
+    assert.equal(rightRoot.count, 1)
+    assert.match(rightRoot.items[0].content, /## t/)
+  } finally {
+    await rm(proj, { recursive: true, force: true }); await rm(elsewhere, { recursive: true, force: true })
+  }
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

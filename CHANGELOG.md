@@ -5,6 +5,24 @@
 
 ## [未发布]
 
+## [0.8.1] - 2026-12-07
+
+### 修复（第一次真实验证 knowledge 机制时暴露）
+
+- **三个浏览器工具返回 schema 错误**：`run.js` 给 report 加了 `knowledge` 字段，
+  但 `outputSchema` 是 `additionalProperties: false` 没声明——`web_flow` 12 次调用全部
+  报 `value.knowledge is not a declared property`，结果回不来。
+- **`script` 死锁**：「原语至少失败一次才放行」+「被拒算失败计入熔断」= 原语全通过时
+  script 永远不可用，还会触发熔断。被拒是规则在起作用，不是测试失败，不计入。
+- **`knowledgeTarget` 的 read 永远返回空**：`run.js` 没导入 `readFile`，`try/catch` 把
+  ReferenceError 吞成空字符串。只吞 `ENOENT`，其他读错误抛出来。
+- **经验找不到**：知识目录跟着会话 cwd 走，但被测项目常在子目录。
+  四个工具加 `projectDir` 参数，优先用它解析 `knowledge/`。
+
+`pnpm check` 改为语法 + 真实加载所有模块，顶层未定义引用会在 import 时抛。
+
+测试 48 → 51。
+
 ## [0.8.0] - 2026-12-07
 
 ### 变更（设计方向：不硬编码，用逃生通道 + 经验积累）

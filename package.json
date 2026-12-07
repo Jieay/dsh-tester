@@ -1,6 +1,6 @@
 {
   "name": "@jieay/dsh-tester",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "给 DeepSeek Harness 用的测试工程师角色：预设角色 + 可委派的测试子代理 + 真实浏览器页面/旅程审计工具，专抓接口测试发现不了的前端故障。",
   "keywords": [
     "deepseek-harness",
@@ -51,7 +51,7 @@
   },
   "scripts": {
     "test": "node --test test/tester.test.mjs",
-    "check": "node -e \"const{execFileSync}=require('node:child_process');const fs=require('node:fs');const list=d=>fs.existsSync(d)?fs.readdirSync(d).filter(f=>f.endsWith('.js')||f.endsWith('.mjs')).map(f=>d+'/'+f):[];const files=[...fs.readdirSync('.').filter(f=>f.endsWith('.js')),...list('lib'),...list('scripts'),...list('test'),...list('test/fixtures')];for(const f of files) execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('checked '+files.length+' files')\"",
+    "check": "node -e \"const{execFileSync}=require('node:child_process');const fs=require('node:fs');const list=d=>fs.existsSync(d)?fs.readdirSync(d).filter(f=>f.endsWith('.js')||f.endsWith('.mjs')).map(f=>d+'/'+f):[];const files=[...fs.readdirSync('.').filter(f=>f.endsWith('.js')),...list('lib'),...list('scripts'),...list('test'),...list('test/fixtures')];for(const f of files) execFileSync(process.execPath,['--check',f],{stdio:'inherit'});console.log('syntax '+files.length+' files')\" && node --input-type=module -e \"const fs=await import('node:fs');for(const f of fs.readdirSync('lib').filter(f=>f.endsWith('.js'))){  try{await import('./lib/'+f)}catch(e){console.error('lib/'+f+' 加载失败:',e.message);process.exit(1)}}for(const f of ['index.js','skill.js','usage.js']){  try{await import('./'+f)}catch(e){if(!/Cannot find|ERR_MODULE_NOT_FOUND/.test(e.message)){console.error(f+' 加载失败:',e.message);process.exit(1)}}}console.log('loaded lib + entries')\"",
     "prepublishOnly": "node -e \"if(process.env.PUBLISH_CHECKS_DONE){console.log('prepublishOnly: publish.mjs 已完成检查，跳过');process.exit(0)}require('node:child_process').execSync('npm run check && npm test',{stdio:'inherit'})\"",
     "smoke:zentao": "node scripts/smoke-zentao.mjs",
     "release": "node scripts/publish.mjs",

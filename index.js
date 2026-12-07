@@ -116,14 +116,17 @@ function streakKeyOf(agent) {
  */
 function recordFlowOutcome(agent, report, at = Date.now()) {
   const key = streakKeyOf(agent)
-  if (report.ok) {
+  // 「script 被拒（原语没失败过）」不算失败——那是规则在起作用，不是测试失败。
+  // 否则原语全通过时 script 永远不可用，还会因被拒累积触发熔断（实测死锁）。
+  const failed = report.steps.find((step) => !step.ok && !(step.action === 'script' && /只能在原语/.test(step.detail)))
+  if (report.ok || !failed) {
+    // 全通过，或唯一失败是「script 被拒」：都不计入熔断
     failureStreaks.delete(key)
     return
   }
   const now = at
   const previous = failureStreaks.get(key)
-  const failed = report.steps.find((step) => !step.ok)
-  const lastError = failed ? `${failed.action}: ${failed.detail}` : 'unknown'
+  const lastError = `${failed.action}: ${failed.detail}`
   // 同一批次内的失败不累加，只更新错误信息
   if (previous && now - previous.lastAt < BATCH_WINDOW_MS) {
     failureStreaks.set(key, { ...previous, lastAt: now, lastError })
@@ -131,7 +134,7 @@ function recordFlowOutcome(agent, report, at = Date.now()) {
   }
   // script 调试是正常的：同一个 saveAs 的重试不计入熔断（换脚本、改断言才算）。
   // 存上一次失败的 saveAs，下次同一个名字就不累加。
-  const failedScript = failed?.action === 'script' ? failed.script?.saveAs : null
+  const failedScript = failed.action === 'script' ? failed.script?.saveAs : null
   if (failedScript && previous?.lastScript === failedScript) {
     failureStreaks.set(key, { ...previous, lastAt: now, lastError, lastScript: failedScript })
     return
@@ -244,6 +247,7 @@ export function apply(ctx, config) {
       return auditPages({
         urls: absoluteUrls,
         setupSteps,
+        projectDir: args.projectDir,
         channel: args.channel ?? settings.channel,
         headless: args.headless ?? settings.headless,
         settleMs: args.settleMs ?? settings.settleMs,
@@ -307,6 +311,7 @@ export function apply(ctx, config) {
       const resolved = args.baseUrl ? resolveUrl(raw, args.baseUrl) : resolveUrl(raw)
       return queryTarget({
         url: resolved,
+        projectDir: args.projectDir,
         selector: args.selector,
         text: args.text,
         limit: args.limit,
@@ -332,7 +337,8 @@ export function apply(ctx, config) {
     output: { schema: kSchema.outputSchema, render: (_a, v) => [{ type: 'text', text: v.mode === 'write' ? v.message : renderKnowledge(v) }] },
     execute: async (args, exec) => {
       const wd = workingDirectoryOf(ctx, exec.agent)
-      const out = await knowledgeTarget({ ...args, workingDirectory: wd })
+      // 被测项目在子目录时，会话 cwd 下没有 knowledge/——必须让调用方能指定项目根
+      const out = await knowledgeTarget({ ...args, workingDirectory: args.projectDir ?? wd })
       return losslessJson(out)
     },
     isConcurrencySafe: () => true,
