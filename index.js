@@ -100,6 +100,90 @@ const BATCH_WINDOW_MS = 5 * 1000
 const failureStreaks = new Map()
 
 /**
+ * 按「会话 + 失败目标」记录连续失败。
+ *
+ * 不能只按 flow 计数：同一个选择器连续失败两次，中间即使测通了别的页面，
+ * 也不应把这条失败记录冲掉。成功发生在**同一个目标**上时才清零。
+ * @type {Map<string, Map<string, {count: number, lastAt: number, lastError: string}>>}
+ */
+const targetFailures = new Map()
+
+/**
+ * 用目标而不是错误文案识别失败。script 用经验名，其他动作用选择器。
+ * @param {object} step 失败或成功的步骤。
+ * @returns {string} 去重键。
+ */
+function targetIdentity(step) {
+  if (step.action === 'script') return `script:${step.script?.saveAs ?? step.selector ?? ''}`
+  return `${step.action}:${step.selector ?? ''}`
+}
+
+/**
+ * 记录一次目标失败，同一批次内重复失败只算一次。
+ * @param {string} key 会话键。
+ * @param {object} step 失败步骤。
+ * @param {number} at 时间戳。
+ */
+function recordTargetFailure(key, step, at) {
+  const identity = targetIdentity(step)
+  let targets = targetFailures.get(key)
+  if (!targets) {
+    targets = new Map()
+    targetFailures.set(key, targets)
+  }
+  const previous = targets.get(identity)
+  const lastError = `${step.action}: ${step.detail}`
+  // 同一 saveAs 的脚本重试永远不累计：脚本调试是正常活动，不是连续换思路失败。
+  if (step.action === 'script' && previous) {
+    targets.set(identity, { ...previous, lastAt: at, lastError })
+    return
+  }
+  if (previous && at - previous.lastAt < BATCH_WINDOW_MS) {
+    targets.set(identity, { ...previous, lastAt: at, lastError })
+    return
+  }
+  targets.set(identity, { count: (previous?.count ?? 0) + 1, lastAt: at, lastError })
+}
+
+/**
+ * 只有同一目标成功才清掉对应失败记录；空 steps 代表一次完整成功，全部清零。
+ * @param {string} key 会话键。
+ * @param {object} report 流程报告。
+ */
+function clearSucceededTargets(key, report) {
+  const targets = targetFailures.get(key)
+  if (!targets) return
+  if (report.steps.length === 0) {
+    targetFailures.delete(key)
+    return
+  }
+  for (const step of report.steps) {
+    if (step.ok) targets.delete(targetIdentity(step))
+  }
+  if (targets.size === 0) targetFailures.delete(key)
+}
+
+/**
+ * 合并按 flow 和按目标的失败信息，取计数较高者；同计数取最近发生者。
+ * @param {string} key 会话键。
+ * @returns {{count: number, lastAt: number, lastError: string}} 失败摘要。
+ */
+function failureSummary(key) {
+  const entry = failureStreaks.get(key)
+  const summary = {
+    count: entry?.count ?? 0,
+    lastAt: entry?.lastAt ?? 0,
+    lastError: entry?.lastError ?? '',
+  }
+  for (const target of targetFailures.get(key)?.values() ?? []) {
+    if (target.count > summary.count || (target.count === summary.count && target.lastAt > summary.lastAt)) {
+      Object.assign(summary, target)
+    }
+  }
+  return summary
+}
+
+/**
  * 取会话的失败计数键。
  * @param {object} agent 执行工具的 agent。
  * @returns {string} 计数键。
@@ -119,14 +203,18 @@ function recordFlowOutcome(agent, report, at = Date.now()) {
   // 「script 被拒（原语没失败过）」不算失败——那是规则在起作用，不是测试失败。
   // 否则原语全通过时 script 永远不可用，还会因被拒累积触发熔断（实测死锁）。
   const failed = report.steps.find((step) => !step.ok && !(step.action === 'script' && /只能在原语/.test(step.detail)))
-  if (report.ok || !failed) {
-    // 全通过，或唯一失败是「script 被拒」：都不计入熔断
+  if (report.ok) {
+    // 全通过：只清掉真正成功的目标；没有步骤时视为完整成功，全部清零。
+    clearSucceededTargets(key, report)
     failureStreaks.delete(key)
     return
   }
+  if (!failed) return // 唯一失败是「script 被拒」，不是测试失败
   const now = at
   const previous = failureStreaks.get(key)
   const lastError = `${failed.action}: ${failed.detail}`
+  // 无论是否命中后面的批次/script 去重，都先记录这个目标的失败。
+  recordTargetFailure(key, failed, now)
   // 同一批次内的失败不累加，只更新错误信息
   if (previous && now - previous.lastAt < BATCH_WINDOW_MS) {
     failureStreaks.set(key, { ...previous, lastAt: now, lastError })
@@ -152,21 +240,27 @@ function recordFlowOutcome(agent, report, at = Date.now()) {
  */
 function refusalFor(agent) {
   const key = streakKeyOf(agent)
+  const now = Date.now()
   const entry = failureStreaks.get(key)
-  if (!entry) return ''
-  if (Date.now() - entry.lastAt > STALE_MS) {
-    failureStreaks.delete(key)
-    return ''
+  if (entry && now - entry.lastAt > STALE_MS) failureStreaks.delete(key)
+  const targets = targetFailures.get(key)
+  if (targets) {
+    for (const [identity, target] of targets) {
+      if (now - target.lastAt > STALE_MS) targets.delete(identity)
+    }
+    if (targets.size === 0) targetFailures.delete(key)
   }
-  if (entry.count < FAILURE_STREAK_LIMIT) return ''
-  if (entry.recovered) {
+  const summary = failureSummary(key)
+  if (summary.count < FAILURE_STREAK_LIMIT) return ''
+  if (entry?.recovered) {
     // 模型已经按指引查过 DOM，放行这一次；成功会清零，再失败重新计数
     failureStreaks.set(key, { ...entry, count: 0, recovered: false })
+    targetFailures.delete(key)
     return ''
   }
   return [
-    `已连续失败 ${entry.count} 次，本次调用被拒绝。`,
-    `上一次失败：${entry.lastError}`,
+    `已连续失败 ${summary.count} 次，本次调用被拒绝。`,
+    `上一次失败：${summary.lastError}`,
     '',
     '连续失败说明对页面的理解有误，换参数再试只是再猜一次。先做这件事再继续：',
     '调用 web_query 重新查 DOM（确认选择器真实存在、是否唯一、在哪个 frame）。查完之后本次调用会被放行。',
@@ -183,8 +277,12 @@ function refusalFor(agent) {
 function markRecovered(agent) {
   const key = streakKeyOf(agent)
   const entry = failureStreaks.get(key)
-  if (entry && entry.count >= FAILURE_STREAK_LIMIT) {
-    failureStreaks.set(key, { ...entry, recovered: true })
+  const summary = failureSummary(key)
+  if (summary.count >= FAILURE_STREAK_LIMIT) {
+    failureStreaks.set(key, {
+      ...(entry ?? { count: summary.count, lastAt: summary.lastAt, lastError: summary.lastError, blockedAt: 0 }),
+      recovered: true,
+    })
   }
 }
 

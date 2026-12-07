@@ -896,6 +896,71 @@ test('knowledge is found via projectDir even when cwd is elsewhere', async () =>
   }
 })
 
+test('abort stops the flow with a timeout explanation instead of a closed-browser error', async () => {
+  // DSH 工具超时后会 abort：浏览器已被关闭，但 runSteps 可能还在跑。
+  // 实测曾报 Target page... has been closed，用户看不出这是超时。
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 100)
+  try {
+    const report = await runFlow({
+      url: `${fixture.baseUrl}/`,
+      signal: controller.signal,
+      artifactsDir: join(tmpdir(), `dsh-tester-abort-${Date.now()}`),
+      steps: [
+        { action: 'wait', ms: 400 },
+        { action: 'expectText', text: '不应执行到这里' },
+      ],
+      timeoutMs: 5000,
+      settleMs: 0,
+    })
+    const last = report.steps.at(-1)
+    assert.equal(report.ok, false)
+    assert.match(last.detail, /工具调用超时，流程被中止/)
+    assert.ok(!last.detail.includes('has been closed'), 'must explain the timeout, not surface the browser teardown')
+  } finally {
+    clearTimeout(timer)
+  }
+})
+
+test('an unrelated success does not erase repeated failures on the same selector', async () => {
+  // 实测同一选择器反复超时，但中间其他页面通过把 flow 计数清零，导致一直不熔断。
+  const source = await readFile(new URL('../index.js', import.meta.url), 'utf8')
+  const start = source.indexOf('const FAILURE_STREAK_LIMIT')
+  const end = source.indexOf('/**\n * Read the plugin configuration')
+  const { refusalFor, recordFlowOutcome } = new Function(source.slice(start, end) + '; return { refusalFor, recordFlowOutcome }')()
+  const agent = { session: 'selector-streak' }
+  const fail = (selector, at) => recordFlowOutcome(agent, {
+    ok: false,
+    steps: [{ ok: false, action: 'click', selector, detail: 'Timeout 15000ms exceeded' }],
+  }, at)
+  const t0 = Date.now()
+  fail('#business-line', t0)
+  recordFlowOutcome(agent, {
+    ok: true,
+    steps: [{ ok: true, action: 'click', selector: '#unrelated-page', detail: 'clicked' }],
+  }, t0 + 30_000)
+  assert.equal(refusalFor(agent), '', 'one failure so far')
+  fail('#business-line', t0 + 60_000)
+  assert.match(refusalFor(agent), /已连续失败 2 次/, 'a different page passing must not clear this selector')
+
+  // 同一目标后来真的点通，才清掉它的失败记录
+  recordFlowOutcome(agent, {
+    ok: true,
+    steps: [{ ok: true, action: 'click', selector: '#business-line', detail: 'clicked' }],
+  }, t0 + 90_000)
+  assert.equal(refusalFor(agent), '', 'succeeding on the same target resets its streak')
+})
+
+test('persona requires progress checkpoints for long tasks and reports in the user language', async () => {
+  // 实测一次规划 8 个站，用户轮次结束时只完成一部分且没写经验。
+  const persona = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
+  assert.match(persona, /超过 3 个独立场景\/模块（站）必须分批执行并中途报进度/)
+  assert.match(persona, /不得让用户轮次在跑了一半的状态下结束/)
+  assert.match(persona, /已完成站的证据、未执行清单和可直接续跑的下一步/)
+  assert.match(persona, /中文用户必须用中文/)
+  assert.match(persona, /代码、selector、URL、字段名、接口报错原文保持原样/)
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

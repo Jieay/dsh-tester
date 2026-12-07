@@ -477,6 +477,10 @@
               "detail": {
                 "type": "string"
               },
+              "selector": {
+                "type": "string",
+                "description": "这一步使用的目标选择器（由工具从 target 归一化得到），用于失败归因。"
+              },
               "screenshot": {
                 "type": "string",
                 "description": "这一步执行后的截图路径（存在时）。"
