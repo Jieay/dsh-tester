@@ -13,6 +13,7 @@
  *   node scripts/publish.mjs --check     只做发布前检查，不发布
  *   node scripts/publish.mjs             检查 → 发布 → 验证
  *   node scripts/publish.mjs --dry-run   只看会发布什么（npm pack --dry-run）
+ *   node scripts/publish.mjs --fast      跳过测试套件（刚跑过测试时用）
  * @module dsh-tester/scripts/publish
  */
 
@@ -118,9 +119,15 @@ async function main() {
   ok(`${files.length} 个文件，必需项齐全，无测试/脚本泄漏`)
 
   // ── 5. 质量门 ────────────────────────────────────────
-  step('check + test')
-  run('npm', ['run', 'check'])
-  run('npm', ['test'])
+  // --fast 跳过测试套件：刚跑过测试、只想发的时候用。语法检查仍然做（很快）。
+  if (args.has('--fast')) {
+    step('check（--fast，跳过测试）')
+    run('npm', ['run', 'check'])
+  } else {
+    step('check + test')
+    run('npm', ['run', 'check'])
+    run('npm', ['test'])
+  }
 
   if (args.has('--check')) {
     console.log(c.green('\n✓ 检查全部通过，可以发布'))

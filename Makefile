@@ -4,17 +4,19 @@
 #   make check      语法 + 测试 + 发布前检查（不发布）
 #   make test       只跑测试
 #   make pack       看会发布什么（不发布）
-#   make release    检查 → 发 npm → 真实安装验证
+#   make release    检查 → 发 npm → 真实安装验证（内部已含 check，不要先 make check）
+#   make release-fast  同上但跳过测试套件（刚跑过测试、只想发的时候用）
 #   make tag        给当前版本打 tag 并推送（不发 npm）
 #   make install    重装到本机 DSH（link 安装，改了 patch 文件后用）
 
-.PHONY: help check test pack release tag install
+.PHONY: help check test pack release release-fast tag install
 
 help:
 	@echo "make check     语法 + 测试 + 发布前检查"
 	@echo "make test      只跑测试"
 	@echo "make pack      看会发布什么"
-	@echo "make release   检查 → 发 npm → 真实安装验证"
+	@echo "make release      检查 → 发 npm → 真实安装验证"
+	@echo "make release-fast 同上但跳过测试套件"
 	@echo "make tag       打 tag 并推送"
 	@echo "make install   重装到本机 DSH"
 
@@ -29,7 +31,8 @@ test:
 pack:
 	node scripts/publish.mjs --dry-run
 
-release: check
+# publish.mjs 自己已经包含全部检查，这里不要再依赖 check，否则测试套件跑两遍。
+release:
 	node scripts/publish.mjs
 
 tag:
@@ -52,3 +55,6 @@ install:
 	@dsh plugin remove @jieay/dsh-tester 2>/dev/null || true
 	@dsh plugin install "$(pwd)" 2>/dev/null || \
 	  echo "请手动：在 DSH 插件管理器里 remove_bundle 再 install_bundle $(pwd)"
+
+release-fast:
+	node scripts/publish.mjs --fast

@@ -184,6 +184,17 @@ pnpm test     # 启动本地夹具服务，在真实浏览器里跑这两个工�
 
 测试针对 `test/fixture.mjs`——一个故意做坏的迷你应用（一个正常页面、一个抛错导致白屏的页面、一个接口返回 500 的页面、一个登录表单）。CI 每次推送都跑同一套。
 
+常用命令都封在 `Makefile` 里（`make help` 查看）：
+
+```bash
+make check          # 语法 + 测试 + 发布前预检
+make release        # 检查 → 发 npm → 真实安装验证
+make install        # 重装到本机 DSH
+```
+
+发布流程由 `scripts/publish.mjs` 逐步真实验证——token 过期、`PUT 202` 还在处理、
+tarball 不一致这些坑它都替你拦住了，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ### 两条硬规则
 
 本项目的定位是「前端必须用真实浏览器验证」：

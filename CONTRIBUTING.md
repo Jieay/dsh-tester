@@ -119,29 +119,20 @@ web_flow 的截图步骤与 setupSteps 的截图步骤被判失败，而磁盘�
 
 CHANGELOG 里写清**这个缺陷是怎么被发现的**——下一个人能据此判断自己是否踩到同一类问题。
 
-### 两个只在发布时才会遇到的坑
+### 发布时的三个坑（`make release` 已经替你处理）
 
-**1. `npm publish` 返回「正在处理」不是失败。** 正常输出末尾是：
+发布流程里最容易出错的不是命令长，是「以为发成功了其实没有」。下面三个都实际踩过，
+现在 `scripts/publish.mjs` 每一步都用真实请求验证，不信退出码：
 
-```text
-notice Your package is being processed and may take a few minutes to become available.
-http fetch PUT 202 https://registry.npmjs.org/@jieay%2fdsh-tester ...
-verbose exit 0
-```
+| 坑 | 表现 | 脚本怎么处理 |
+| --- | --- | --- |
+| token 过期 | `npm publish` 报 `E404`「包不存在」而不是 `E401`，极具误导性（registry 的反枚举设计） | 发布前先跑 `whoami`，失效就停下来让你重新登录 |
+| 还在处理 | `PUT 202` 退出码 0，`dist-tags` 几分钟后才更新，实测 40 秒到 7 分钟 | 发布后**真实 `npm install` 到临时目录**，最多等 3 分钟，装得上才算成功 |
+| tarball 不一致 | 元数据对了，`tarball` 却 404 | 同上，真实安装能同时发现 |
+| tag 落后 | 修复提交后忘了重打 tag，发出去的东西和 tag 对不上 | 检查 `v<版本>` 必须指向 HEAD，否则拒绝 |
 
-`202` 表示已接受待处理，延迟从 40 秒到 7 分钟都见过。**别急着查、更别重发**——重复发布会因版本已存在而报错。
-判断是否成功，看 `~/.npm/_logs/` 里最新日志有没有 `exit 0`，或者等一两分钟再查。
-
-**2. tarball 直链 404 不代表装不上。** 曾出现 `dist-tags` 已是新版本、直接访问
-`https://registry.npmjs.org/@jieay/dsh-tester/-/dsh-tester-0.1.12.tgz` 却持续 404，
-而 `npm install @jieay/dsh-tester@0.1.12` 8 秒装完且内容正确。
-判定包是否可用，用**真实安装**验证，不要只看直链：
-
-```bash
-mkdir -p /tmp/verify && cd /tmp/verify && echo '{"name":"v","version":"1.0.0","private":true}' > package.json
-npm install "@jieay/dsh-tester@<版本>" --registry=https://registry.npmjs.org --no-audit --no-fund
-node -e "console.log(require('@jieay/dsh-tester/package.json').version)"
-```
+另外，账号开了 2FA 时 `npm publish` 会打印链接等你在浏览器确认。脚本对这一步**继承 stdio**，
+不会和 2FA 死锁——这是写脚本时自己踩出来的。
 
 ### 两条必须遵守的约束
 
@@ -154,19 +145,33 @@ node -e "console.log(require('@jieay/dsh-tester/package.json').version)"
 
 ### 发布（维护者）
 
+全部通过 `Makefile`，不要手动敲 `git tag` / `npm publish`。
+
 ```bash
-# 1. 更新 CHANGELOG.md，并改 package.json 里的版本号
-pnpm check && pnpm test
-git commit -am "chore(release): v0.x.0"
-git tag -a v0.x.0 -m "Release v0.x.0"
-git push origin main --tags          # 推 tag 会创建 GitHub Release
-npm publish --registry=https://registry.npmjs.org   # scoped 包发布会自动公开
+# 改完代码
+make check          # 语法 + 42 个测试 + 发布前预检（不发布）
+make tag            # 给当前版本打 tag 并推送；tag 已存在但不指向 HEAD 会拒绝
+make release-fast   # 发布 + 真实安装验证（刚跑过测试，跳过测试套件）
 ```
 
-npm 仓库必须是公共源。像 `registry.npmmirror.com` 这样的镜像可以读，但**不能接受发布**，
-所以要显式传 `--registry`；上面的「两个只在发布时才会遇到的坑」说明了发布后该怎么确认。
+或者一步到位：
 
-发布后如果需要在本机 DSH 里生效，还要在插件管理器里 `remove_bundle` + `install_bundle`，
+```bash
+make release        # check（含测试）→ 发 → 真实安装验证
+```
+
+**不要 `make check` 之后紧接 `make release`**——`release` 内部已含完整检查，连着跑测试套件会跑两遍。
+`make check` 通过后用 `release-fast`。
+
+其他入口：`make pack` 看会发布什么（不发布）；`make install` 重装到本机 DSH。
+不用 make 的话，`npm run release` / `npm run publish:check` 等价。
+
+**先升版本号**：改 `package.json` 的 `version` 并在 `CHANGELOG.md` 加一节，提交后再 `make tag`。
+
+**本地生效 ≠ 发布**：本机 DSH 用的是 `link:` 安装，改代码后重启 DSH 就生效，**不需要发 npm**。
+发 npm 只为两件事：给别人装，或留一个可回滚的版本节点。别每改一行就发一次。
+
+发布后如果需要在本机 DSH 里生效，还要 `make install`（或手动 `remove_bundle` + `install_bundle`），
 然后重启 DSH——运行中的进程持有旧的模块实例，不重启不会加载新代码。
 
 版本号含义：`MAJOR.MINOR.PATCH`。破坏兼容的改动（例如工具名、参数、补丁结构变化）才动 MAJOR；
