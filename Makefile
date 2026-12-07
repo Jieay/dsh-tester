@@ -33,11 +33,18 @@ release: check
 	node scripts/publish.mjs
 
 tag:
-	@git diff --quiet || (echo "工作区有未提交改动" && exit 1)
-	@git diff --cached --quiet || (echo "有未提交的暂存" && exit 1)
+	@git diff --quiet || (echo "✗ 工作区有未提交改动，先提交" && exit 1)
+	@git diff --cached --quiet || (echo "✗ 有未提交的暂存" && exit 1)
 	@v=$$(node -p "require('./package.json').version"); \
-	git rev-parse -q --verify "v$$v^{commit}" >/dev/null 2>&1 && echo "v$$v 已存在" || \
-	(git tag -a "v$$v" -m "Release v$$v" && git push origin "v$$v" && echo "已推送 v$$v")
+	head=$$(git rev-parse HEAD); \
+	existing=$$(git rev-parse -q --verify "v$$v^{commit}" 2>/dev/null || true); \
+	if [ -n "$$existing" ] && [ "$$existing" != "$$head" ]; then \
+	  echo "✗ v$$v 已存在且指向 $${existing:0:7}，HEAD 是 $${head:0:7}"; \
+	  echo "  要么先升版本号，要么确认该版本未发布后重打："; \
+	  echo "  git tag -d v$$v && git push origin :refs/tags/v$$v && make tag"; exit 1; \
+	fi; \
+	if [ -n "$$existing" ]; then echo "✓ v$$v 已指向 HEAD"; \
+	else git tag -a "v$$v" -m "Release v$$v" && git push origin "v$$v" && echo "✓ 已推送 v$$v"; fi
 
 install:
 	npm run check >/dev/null
