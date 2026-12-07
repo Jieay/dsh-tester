@@ -5,6 +5,18 @@
 
 ## [未发布]
 
+## [0.7.1] - 2026-12-07
+
+### 新增
+
+- **`make release`**：发布流程每一步都真实验证，不信退出码。
+  直接 `npm publish` 踩过的坑：token 过期时报 `E404`「包不存在」而不是 `E401`，极具误导性；
+  元数据对了 tarball 却 404；退出码 0 但 `PUT 202` 还在处理。
+  七步：git 干净 + tag 指向 HEAD → `whoami` 真实验证登录 → 线上未发过 →
+  tarball 必需文件齐全且无测试泄漏 → check + test → 发布 → **真实安装验证**（最多等 3 分钟）。
+- `Makefile` 入口：`make check / test / pack / release / tag / install`。
+  `make install` 封装了重装到本机 DSH 的 remove + install。
+
 ## [0.7.0] - 2026-12-07
 
 ### 最终验证：全新靶子，零工具问题
