@@ -732,6 +732,74 @@ test('losslessJson rejects negative zero like the DSH validator does', async () 
   assert.equal(clean.n, null)
 })
 
+test('script is refused until a primitive has failed first', async () => {
+  // 防偷懒：不能什么 都走脚本。原语没失败过就用 script，必须被拒。
+  const eager = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    steps: [{ action: 'script', saveAs: 'eager', reason: 'test', code: 'return 1' }],
+    ...common(),
+  })
+  assert.equal(eager.ok, false)
+  assert.match(eager.steps[0].detail, /至少失败过一次/)
+})
+
+test('script requires reason and saveAs', async () => {
+  // 原语失败用短超时，别等默认 15 秒
+  const prim = { action: 'expectText', text: '不存在zzz', timeoutMs: 300 }
+  const noReason = await runFlow({
+    url: `${fixture.baseUrl}/`, stopOnFailure: false,
+    steps: [prim, { action: 'script', saveAs: 'x', code: 'return 1' }],
+    ...common(),
+  })
+  assert.equal(noReason.steps[0].ok, false)
+  assert.match(noReason.steps[1].detail, /needs `reason`/)
+  const badName = await runFlow({
+    url: `${fixture.baseUrl}/`, stopOnFailure: false,
+    steps: [prim, { action: 'script', saveAs: 'Bad Name', reason: 'r', code: 'return 1' }],
+    ...common(),
+  })
+  assert.match(badName.steps[1].detail, /saveAs/)
+})
+
+test('script runs after a primitive failure and reports reason + code', async () => {
+  const report = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    stopOnFailure: false,
+    steps: [
+      { action: 'expectText', text: '不存在zzz' },              // 原语失败 → 放行 script
+      { action: 'script', saveAs: 'read-title', reason: '原生 expectText 拿不到标题属性',
+        code: "const t = await page.title(); await expect.text('h1', '订单'); return 'title=' + t" },
+    ],
+    ...common(),
+  })
+  const script = report.steps[1]
+  assert.equal(script.ok, true, script.detail)
+  assert.match(script.detail, /title=/)
+  assert.equal(script.script.saveAs, 'read-title')
+  assert.equal(script.script.reason, '原生 expectText 拿不到标题属性')
+  const markdown = await readFile(join(report.artifactsDir, 'report.md'), 'utf8')
+  assert.match(markdown, /## 逃生通道/)
+  assert.match(markdown, /为什么原语不行.*原生 expectText/)
+  assert.match(markdown, /```js[\s\S]*page\.title/)
+})
+
+test('script failures with the same saveAs do not trip the circuit breaker', async () => {
+  // 脚本调试是正常的：同一 saveAs 连续失败不该被封；换 saveAs 才算新失败。
+  const source = await readFile(new URL('../index.js', import.meta.url), 'utf8')
+  const start = source.indexOf('const FAILURE_STREAK_LIMIT')
+  const end = source.indexOf('/**\n * Read the plugin configuration')
+  const { refusalFor, recordFlowOutcome } = new Function(source.slice(start, end) + '; return { refusalFor, recordFlowOutcome }')()
+  const agent = { session: 'script-streak' }
+  const t0 = Date.now()
+  const failScript = (saveAs, at) => recordFlowOutcome(agent, { ok: false, steps: [{ ok: false, action: 'script', detail: 'x', script: { saveAs } }] }, at)
+  failScript('picker', t0)
+  failScript('picker', t0 + 60_000)
+  failScript('picker', t0 + 120_000)
+  assert.equal(refusalFor(agent), '', 'same saveAs retries must not accumulate')
+  failScript('other', t0 + 180_000)
+  assert.match(refusalFor(agent), /已连续失败 2 次/, 'a different saveAs counts as a new failure')
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

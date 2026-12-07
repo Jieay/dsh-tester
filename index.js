@@ -129,7 +129,14 @@ function recordFlowOutcome(agent, report, at = Date.now()) {
     failureStreaks.set(key, { ...previous, lastAt: now, lastError })
     return
   }
-  failureStreaks.set(key, { count: (previous?.count ?? 0) + 1, lastAt: now, lastError, blockedAt: 0 })
+  // script 调试是正常的：同一个 saveAs 的重试不计入熔断（换脚本、改断言才算）。
+  // 存上一次失败的 saveAs，下次同一个名字就不累加。
+  const failedScript = failed?.action === 'script' ? failed.script?.saveAs : null
+  if (failedScript && previous?.lastScript === failedScript) {
+    failureStreaks.set(key, { ...previous, lastAt: now, lastError, lastScript: failedScript })
+    return
+  }
+  failureStreaks.set(key, { count: (previous?.count ?? 0) + 1, lastAt: now, lastError, blockedAt: 0, lastScript: failedScript })
 }
 
 /**
