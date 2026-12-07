@@ -17,7 +17,7 @@ import { basename, join } from 'node:path'
 import { auditPages, queryTarget, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl, prepareArtifacts } from '../lib/audit.js'
 import { queryReportMarkdown } from '../lib/report.js'
-import { acquireContext, releaseSession, sessionCount } from '../lib/session.js'
+import { acquireContext, listSessions, releaseSession, sessionCount } from '../lib/session.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
@@ -275,6 +275,7 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   // 独立验证点并行
   assert.match(registered.text, /独立验证点可以并行委派/)
   assert.match(registered.text, /有依赖的链路.*必须串行/)
+  assert.match(registered.text, /web_status/)
   assert.match(registered.text, /先出测试计划/)
   // 结论必须落到功能点，不能是「页面审计：通过」
   assert.match(registered.text, /必须落到功能点/)
@@ -872,6 +873,8 @@ test('every tool output declares the knowledge field in its schema', async () =>
     assert.ok(schemas[tool].parameters.properties.projectDir, `${tool} must accept projectDir`)
   }
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
+  assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
+  assert.ok(schemas.web_status, 'web_status tool must exist')
 })
 
 test('a refused script is not a failure for the circuit breaker', async () => {
@@ -978,6 +981,8 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /前置状态.*不依赖.*结果/)
   assert.match(persona, /keepSession: true/)
   assert.match(persona, /切账号前必须先跑一次 `closeSession: true`/)
+  assert.match(persona, /web_status.*巡查/)
+  assert.match(persona, /busy.*超过 5 分钟/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
@@ -1051,6 +1056,41 @@ test('closeSession on the last flow returns instead of deadlocking on its own lo
   assert.equal(last.ok, true, JSON.stringify(last.steps))
   assert.ok(Date.now() - started < 20_000)
   assert.equal(sessionCount(), 0, 'the session must be gone after closeSession')
+})
+
+test('artifacts land under projectDir, not the session cwd', async () => {
+  // 实测：传了 projectDir 但截图去了会话 cwd，knowledge 找对了地方产物没找对
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-art-'))
+  try {
+    const r = await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'screenshot', name: 'where' }], projectDir: proj, artifactsDir: artifactDir(undefined, proj), settleMs: 100, headless: true })
+    assert.ok(r.artifactsDir.startsWith(proj), `artifacts must be under projectDir: ${r.artifactsDir}`)
+    assert.ok(existsSync(join(r.artifactsDir, 'where.png')), 'screenshot must exist in that dir')
+  } finally {
+    await rm(proj, { recursive: true, force: true })
+  }
+})
+
+test('web_status reports which session is busy and for how long', async () => {
+  const agent = { session: 'status-test' }
+  try {
+    assert.equal(listSessions().some((x) => x.key === 'status-test'), false)
+    const a = await acquireContext({ keepSession: true, agent, headless: true })
+    const [row] = listSessions().filter((x) => x.key === 'status-test')
+    assert.equal(row.busy, true, 'a freshly acquired session is busy until release')
+    assert.ok(row.busyMs >= 0)
+    await a.release()
+    const [idle] = listSessions().filter((x) => x.key === 'status-test')
+    assert.equal(idle.busy, false, 'after release it is idle')
+    assert.ok(idle.idleMs >= 0)
+  } finally {
+    await releaseSession(agent)
+  }
+  assert.equal(listSessions().some((x) => x.key === 'status-test'), false)
+})
+
+test('flow report carries durationMs', async () => {
+  const r = await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], ...common() })
+  assert.ok(Number.isInteger(r.durationMs) && r.durationMs >= 0, 'durationMs must be a non-negative integer')
 })
 
 test('sessions are isolated per agent', async () => {

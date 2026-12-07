@@ -555,6 +555,10 @@
             "type": "object"
           },
           "description": "项目里和被测 URL 相关的测试经验（.dsh-tester/knowledge/）。有就先读，别重复踩坑。"
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "本次 flow 的耗时（毫秒），含登录和截图。"
         }
       },
       "required": [
@@ -806,6 +810,39 @@
       "required": [
         "ok",
         "mode"
+      ]
+    }
+  },
+  "web_status": {
+    "description": "查看当前缓存中的浏览器会话：谁持有、闲置多久、是否正在跑 flow、跑了多久。**并行派了多个测试角色时，隔几分钟查一次**：某个会话 busy 超过 5 分钟大概率是卡住了，去看它的日志，不要干等。",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    },
+    "timeoutMs": 10000,
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "count",
+        "sessions"
       ]
     }
   }

@@ -20,6 +20,7 @@
 
 import { readFileSync } from 'node:fs'
 import { artifactDir, auditPages, knowledgeTarget, losslessJson, queryTarget, resolveUrl, runFlow } from './lib/run.js'
+import { listSessions } from './lib/session.js'
 import { auditReportMarkdown, flowReportMarkdown, queryReportMarkdown } from './lib/report.js'
 
 export const name = 'tester-tools'
@@ -350,7 +351,7 @@ export function apply(ctx, config) {
         headless: args.headless ?? settings.headless,
         settleMs: args.settleMs ?? settings.settleMs,
         timeoutMs: args.timeoutMs,
-        artifactsDir: artifactDir(settings.artifactsDir, workingDirectoryOf(ctx, exec.agent)),
+        artifactsDir: artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })
     },
@@ -385,7 +386,7 @@ export function apply(ctx, config) {
         settleMs: args.settleMs ?? settings.settleMs,
         timeoutMs: args.timeoutMs,
         stopOnFailure: args.stopOnFailure,
-        artifactsDir: artifactDir(settings.artifactsDir, workingDirectoryOf(ctx, exec.agent)),
+        artifactsDir: artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })
       // 失败计数在返回前记录：无论 runFlow 正常返回还是抛错，都算一次结果。
@@ -423,7 +424,7 @@ export function apply(ctx, config) {
         headless: args.headless ?? settings.headless,
         settleMs: args.settleMs ?? settings.settleMs,
         timeoutMs: args.timeoutMs,
-        artifactsDir: artifactDir(settings.artifactsDir, workingDirectoryOf(ctx, exec.agent)),
+        artifactsDir: artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })
     },
@@ -445,6 +446,32 @@ export function apply(ctx, config) {
     },
     isConcurrencySafe: () => true,
   }))
+
+  const sSchema = SCHEMAS.web_status
+  ctx.effect(() => ctx.tools.register({
+    name: 'web_status',
+    description: sSchema.description,
+    parameters: sSchema.parameters,
+    timeoutMs: sSchema.timeoutMs,
+    output: { schema: sSchema.outputSchema, render: (_a, v) => [{ type: 'text', text: renderStatus(v) }] },
+    execute: async () => losslessJson({ ok: true, count: listSessions().length, sessions: listSessions() }),
+    isConcurrencySafe: () => true,
+  }))
+}
+
+/**
+ * 把会话列表渲染成人能一眼看懂的文本。
+ * @param {object} v web_status 的结果。
+ * @returns {string} markdown。
+ */
+function renderStatus(v) {
+  if (v.count === 0) return '浏览器会话：无缓存。所有 flow 都是用完即关，或已 closeSession。'
+  const lines = [`浏览器会话：${v.count} 个`, '']
+  for (const it of v.sessions) {
+    const busy = it.busy ? `**正在跑 flow，已 ${Math.round(it.busyMs / 1000)}s**${it.busyMs > 5 * 60 * 1000 ? ' ⚠️ 超过 5 分钟，可能卡住' : ''}` : `闲置 ${Math.round(it.idleMs / 1000)}s`
+    lines.push(`- \`${it.key}\` (${it.channel ?? '?'}) — ${busy}`)
+  }
+  return lines.join('\n')
 }
 
 /**
