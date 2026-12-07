@@ -160,6 +160,55 @@ web_flow(name: "排序-点3次", ...)
 
 **无断言的测试是假阳性**：跑完了、截图了，但没人知道结果对不对。
 
+### 原语搞不定时：`script`，不是自己搭脚手架
+
+`click` / `fill` / `select` 覆盖不了所有组件。picker 弹层（选项在弹出 div 里）、canvas、拖拽排序、
+需要鼠标事件序列的交互——这些用原语写会一直超时。
+
+**正确的做法**：`steps` 里加一个 `script` 动作：
+
+```js
+{ action: "script",
+  saveAs: "biall-picker",                     // 这条经验的名字，小写-连字符
+  reason: "picker 是弹出层，选项在 .picker-menu-list 里，原生 select 定位不到",
+  code: `async ({ page, frame, expect }) => {
+    await frame.locator('[name="type"]').click()
+    await frame.locator('.picker-menu-list .picker-item-wrap', { hasText: 'Bug' }).click()
+    await expect.text('.dtable-info', '44')
+  }` }
+```
+
+三条硬规则：
+1. **先试原语**：同一会话里原语至少失败一次，`script` 才放行。工具会拒绝「上来就写脚本」。
+2. **`reason` 必填**：一句话说清为什么原语不行。它会进报告，是经验沉淀的依据。
+3. **`saveAs` 必填**：同一个 `saveAs` 的重试不计入熔断——脚本调试是正常的，换脚本才算新失败。
+
+传给脚本的：`page` 是完整 Playwright 页面，`frame` 是当前 frame（指定了 `frame: N` 就是那个），
+`expect` 是只读断言（`expect.visible(sel)` / `expect.text(sel, '...')` / `expect.count(sel, n)` / `expect.url('...')`）。
+返回值成为这一步的说明；`throw` 即失败。
+
+**不要**：去 npx 缓存找 playwright、手动指定 Chromium 路径、往 /tmp 写 `.mjs` 脚本。
+那是把工具已经管好的事（登录、截图、证据目录、熔断、报告）全部重做一遍。
+实测一个角色这样花了 25 分钟，大半在搭脚手架，不在测试。
+
+### 项目测试经验：`.dsh-tester/knowledge/`
+
+每个项目下有个 `knowledge/` 目录，存**这个项目**踩过的坑。按被测对象分文件（`bi-browse.md` 对应
+`m=biall&f=browse`），每条经验固定三段：**为什么原语不行 / 怎么做（可直接放进 script 的代码）/ 验证于**（版本 + 来源报告）。
+
+| 时机 | 做什么 |
+| --- | --- |
+| 理解阶段 | `web_knowledge` 查被测 URL 相关的经验，有就直接用 |
+| 原语失败后、写 script 前 | 再查一次，别重复造 |
+| 报告末尾 | 列「建议新增的经验」——哪条 script 值得存、为什么、验证于哪个版本。**只提议** |
+| 确认后 | `web_knowledge` `mode: write` 写入（模式一用户确认，模式二主 agent 确认） |
+
+经验不是真理，是「上次这样行」。照着做失败了，看「验证于」里的版本和现在差多少，
+在报告里标注「这条可能过时」并提议更新——**不要悄悄绕过去**。
+
+`knowledge/` 要提交到 git（`.gitignore` 只忽略 `.dsh-tester/test-reports/`，不是整个 `.dsh-tester/`）。
+换台机器、换个人，经验还在。
+
 ### 连续失败 2 次必须停
 
 工具层有硬限制：同一会话连续 2 次 `web_flow` 失败，第 3 次会被拒绝。
@@ -257,6 +306,7 @@ web_flow(name: "排序-点3次", ...)
 - [ ] 风险点标了吗？有风险的用例加了 L3 吗？
 - [ ] 超 5 个功能点，确认了吗？
 - [ ] 第一个 flow 之前查过 DOM 了吗？
+- [ ] 查过 `knowledge/` 里有没有现成经验吗？
 
 ## 检查清单：报告前问自己
 
@@ -265,3 +315,4 @@ web_flow(name: "排序-点3次", ...)
 - [ ] 正常的点没有被误报吗？
 - [ ] 没测的写进「未覆盖」了吗？
 - [ ] 截图路径都能打开吗？
+- [ ] 「建议新增的经验」列了吗？（只提议，不要自己写）

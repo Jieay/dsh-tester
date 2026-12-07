@@ -1,8 +1,10 @@
 # Dependencies
 node_modules/
 
-# 插件在本项目里的全部产物：截图、JSON 证据，以及以后的文档报告
-.dsh-tester/
+# .dsh-tester/ 下：产物忽略，经验提交
+# test-reports 是每次运行的截图/JSON，体积大且可重现
+# knowledge 是项目级测试经验，要跟着代码走
+.dsh-tester/test-reports/
 
 # Logs and OS noise
 *.log

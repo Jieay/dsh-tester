@@ -485,6 +485,13 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   // 两种使用模式都要讲
   assert.match(design.content, /模式一/)
   assert.match(design.content, /模式二/)
+  // 逃生通道和经验机制
+  assert.match(design.content, /### 原语搞不定时/)
+  assert.match(design.content, /先试原语/)
+  assert.match(design.content, /不要自己搭脚手架|不是自己搭脚手架/)
+  assert.match(design.content, /### 项目测试经验/)
+  assert.match(design.content, /只提议/)
+  assert.match(design.content, /经验不是真理/)
   // 路由描述要让模型在「要开测」时加载它
   assert.match(design.whenToUse, /测一下/)
   assert.match(design.description, /测试计划/)
@@ -798,6 +805,48 @@ test('script failures with the same saveAs do not trip the circuit breaker', asy
   assert.equal(refusalFor(agent), '', 'same saveAs retries must not accumulate')
   failScript('other', t0 + 180_000)
   assert.match(refusalFor(agent), /已连续失败 2 次/, 'a different saveAs counts as a new failure')
+})
+
+test('knowledge dir is created with a README even on first run', async () => {
+  // 第一次测试时目录是空的；README 让模型知道「这里是要维护的」并给格式参照
+  const { ensureKnowledge, slugOf, relevantKnowledge, appendKnowledge } = await import('../lib/knowledge.js')
+  const root = await mkdtemp(join(tmpdir(), 'dsh-tester-kn-'))
+  try {
+    const dir = await ensureKnowledge(root)
+    const readme = await readFile(join(dir, 'README.md'), 'utf8')
+    assert.match(readme, /为什么原语不行/)
+    assert.match(readme, /验证于/)
+    // 幂等
+    assert.equal(await ensureKnowledge(root), dir)
+
+    // slug：禅道用 m-f，SPA 取第一段路径
+    assert.equal(slugOf('http://x/index.php?m=biall&f=browse'), 'biall-browse')
+    assert.equal(slugOf('http://x/orders/123'), 'orders')
+    assert.equal(slugOf('http://x/'), 'root')
+
+    // 空目录：relevantKnowledge 返回空
+    assert.deepEqual(await relevantKnowledge(root, ['http://x/index.php?m=biall&f=browse']), [])
+
+    // 写一条，再查能查到
+    const path = await appendKnowledge(root, {
+      url: 'http://x/index.php?m=biall&f=browse', title: 'picker 弹层', why: '原生 select 定位不到',
+      code: 'async ({frame}) => {}', verifiedAt: '22.5.704，2026-12-07', source: '2026-12-07_09-56_flow',
+    })
+    assert.ok(path.endsWith('biall-browse.md'))
+    const found = await relevantKnowledge(root, ['http://x/index.php?m=biall&f=browse'])
+    assert.equal(found.length, 1)
+    assert.equal(found[0].entries, 1)
+    assert.match(found[0].summary, /picker 弹层/)
+    const text = await readFile(path, 'utf8')
+    assert.match(text, /## picker 弹层/)
+    assert.match(text, /\*\*为什么原语不行\*\*：原生 select 定位不到/)
+    assert.match(text, /验证于.*22\.5\.704/)
+    // 再追加一条不覆盖
+    await appendKnowledge(root, { url: 'http://x/index.php?m=biall&f=browse', title: '第二条', why: 'w', code: 'c', verifiedAt: 'v', source: 's' })
+    assert.equal((await relevantKnowledge(root, ['http://x/index.php?m=biall&f=browse']))[0].entries, 2)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

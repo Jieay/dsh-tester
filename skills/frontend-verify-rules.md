@@ -51,8 +51,10 @@
    - 只接受带截图路径 + 结论表格的报告，没有截图路径的「通过」不算验证过；
    - 白屏、未捕获异常、主文档 4xx/5xx、关键接口 5xx → 阻塞项，不能宣布完成；
    - console.error 但页面可用 → 风险项，逐条列出影响。
-5. **产物位置**：`.dsh-tester/test-reports/<日期>_<时间>_<audit|flow>/`，含 `report.md`、
-   `audit.json` 和逐页截图；这个目录不该提交。
+5. **产物与经验**：
+   - 产物 `.dsh-tester/test-reports/` 不提交；**经验 `.dsh-tester/knowledge/` 要提交**。
+   - 写规则时顺手检查项目 `.gitignore`：应该是 `.dsh-tester/test-reports/`，
+     **不是整个 `.dsh-tester/`**——否则经验提交不上去，积累就没了。
 
 写法要求：
 

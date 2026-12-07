@@ -694,5 +694,70 @@
         "setup"
       ]
     }
+  },
+  "web_knowledge": {
+    "description": "读或写**本项目**的测试经验（.dsh-tester/knowledge/）。测试前先读：同一个被测对象之前踩过的坑、原语搞不定时怎么写 script，都在这里，不用每次从零摸。写：测试报告末尾列「建议新增的经验」，**经用户或主 agent 确认后**再调用 write，不要直接写。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "read",
+            "write"
+          ],
+          "description": "read（默认）查经验；write 写入（需确认）。"
+        },
+        "urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "read：本次要测的 URL，按路由找相关文件。"
+        },
+        "slug": {
+          "type": "string",
+          "description": "read：直接读某个文件（如 bi-browse）。"
+        },
+        "entry": {
+          "type": "object",
+          "description": "write：{ url, title, why, code, verifiedAt, source }。title 一句话；why 为什么原语不行；code 可直接放进 script 动作的代码；verifiedAt 被测系统版本+日期；source 报告目录名。"
+        }
+      }
+    },
+    "timeoutMs": 30000,
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "dir": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "path": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "mode"
+      ]
+    }
   }
 }

@@ -31,10 +31,10 @@
 - console.error 但页面可用 → 风险项，逐条列出影响。
 - 报告结论要与截图一致；不一致时以截图为准并说明。
 
-### 产物位置
+### 产物与经验
 
-`.dsh-tester/test-reports/<日期>_<时间>_<audit|flow>/`，内含 `report.md`、`audit.json`
-和逐页截图。这个目录已在 `.gitignore` 里，不要提交。
+- **产物**：`.dsh-tester/test-reports/<日期>_<时间>_<类型>/`，截图、JSON、report.md。**不提交**（`.gitignore` 写 `.dsh-tester/test-reports/`）。
+- **经验**：`.dsh-tester/knowledge/<路由slug>.md`，记录这个项目踩过的坑和可复用的 script。**要提交**，它是项目资产。测试前先读，报告后经确认再写。
 
 ---
 

@@ -19,7 +19,7 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { artifactDir, auditPages, losslessJson, queryTarget, resolveUrl, runFlow } from './lib/run.js'
+import { artifactDir, auditPages, knowledgeTarget, losslessJson, queryTarget, resolveUrl, runFlow } from './lib/run.js'
 import { auditReportMarkdown, flowReportMarkdown, queryReportMarkdown } from './lib/report.js'
 
 export const name = 'tester-tools'
@@ -322,4 +322,33 @@ export function apply(ctx, config) {
     },
     isConcurrencySafe: () => true,
   }))
+
+  const kSchema = SCHEMAS.web_knowledge
+  ctx.effect(() => ctx.tools.register({
+    name: 'web_knowledge',
+    description: kSchema.description,
+    parameters: kSchema.parameters,
+    timeoutMs: kSchema.timeoutMs,
+    output: { schema: kSchema.outputSchema, render: (_a, v) => [{ type: 'text', text: v.mode === 'write' ? v.message : renderKnowledge(v) }] },
+    execute: async (args, exec) => {
+      const wd = workingDirectoryOf(ctx, exec.agent)
+      const out = await knowledgeTarget({ ...args, workingDirectory: wd })
+      return losslessJson(out)
+    },
+    isConcurrencySafe: () => true,
+  }))
+}
+
+/**
+ * 把经验列表渲染成模型能快速扫的文本。
+ * @param {object} v web_knowledge 的 read 结果。
+ * @returns {string} markdown。
+ */
+function renderKnowledge(v) {
+  if (v.count === 0) return `# 测试经验：无\n\n目录 ${v.dir} 里还没有和本次相关的经验。\n这是第一次测这个对象，或者之前的经验没写进来。`
+  const lines = [`# 测试经验：${v.count} 条相关`, '']
+  for (const it of v.items) {
+    lines.push(`## ${it.slug}（${it.entries} 条）`, '', it.content.trim(), '', `文件：${it.path}`, '')
+  }
+  return lines.join('\n')
 }
