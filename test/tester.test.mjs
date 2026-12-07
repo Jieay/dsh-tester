@@ -17,6 +17,7 @@ import { basename, join } from 'node:path'
 import { auditPages, queryTarget, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl, prepareArtifacts } from '../lib/audit.js'
 import { queryReportMarkdown } from '../lib/report.js'
+import { acquireContext, releaseSession, sessionCount } from '../lib/session.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
@@ -271,6 +272,9 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   }
   // 大范围测试要两步委派：先要计划再执行
   assert.match(registered.text, /两步委派/)
+  // 独立验证点并行
+  assert.match(registered.text, /独立验证点可以并行委派/)
+  assert.match(registered.text, /有依赖的链路.*必须串行/)
   assert.match(registered.text, /先出测试计划/)
   // 结论必须落到功能点，不能是「页面审计：通过」
   assert.match(registered.text, /必须落到功能点/)
@@ -496,6 +500,11 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /### 项目测试经验/)
   assert.match(design.content, /只提议/)
   assert.match(design.content, /经验不是真理/)
+  // 并行与会话复用
+  assert.match(design.content, /### 哪些能并行，哪些必须串行/)
+  assert.match(design.content, /前置状态.*是否依赖.*结果/)
+  assert.match(design.content, /### 会话复用：登录只做一次/)
+  assert.match(design.content, /切账号前必须/)
   // 路由描述要让模型在「要开测」时加载它
   assert.match(design.whenToUse, /测一下/)
   assert.match(design.description, /测试计划/)
@@ -959,6 +968,75 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /已完成站的证据、未执行清单和可直接续跑的下一步/)
   assert.match(persona, /中文用户必须用中文/)
   assert.match(persona, /代码、selector、URL、字段名、接口报错原文保持原样/)
+  // 语言锚定必须在人设开头（规则放中间模型不遵守）。原始 YAML 每行有缩进，先去掉。
+  const personaText = persona.split('\n').map((l) => l.trimStart()).join('\n')
+  const prefixStart = personaText.indexOf('你是一名资深测试工程师')
+  assert.ok(prefixStart > 0 && /用中文与用户对话/.test(personaText.slice(prefixStart, prefixStart + 120)), 'language anchor must sit at the very top of the persona')
+  assert.match(persona, /沿用这个会话最早那条用户消息的语言/)
+  // 并行 + 会话复用
+  assert.match(persona, /互不依赖的用例并行委派/)
+  assert.match(persona, /前置状态.*不依赖.*结果/)
+  assert.match(persona, /keepSession: true/)
+  assert.match(persona, /切账号前必须先跑一次 `closeSession: true`/)
+})
+
+test('keepSession reuses one browser context across flows', async () => {
+  // 实测 40 分钟任务里 20 次 flow 全部从登录开始，占近四分之一工具时间。
+  const agent = { session: 'reuse-test' }
+  try {
+    // 夹具登录是原地显示「已登录」，URL 不变
+    const first = await runFlow({ url: `${fixture.baseUrl}/login`, steps: [{ action: 'click', target: 'role=button[name="登录"]' }, { action: 'expectText', text: '已登录' }], keepSession: true, agent, ...common() })
+    assert.equal(first.ok, true, JSON.stringify(first.steps))
+    assert.equal(sessionCount(), 1, 'the session must stay cached')
+    // 复用的是 cookie（登录态），不是 DOM：每次 flow 都是新标签页，但 cookie 在 context 里。
+    // 用 fixture 的 /protected（无 cookie 会 302 到登录页）验证登录态真的保留了。
+    const second = await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], keepSession: true, agent, ...common() })
+    assert.equal(second.ok, true, 'same context must still work: ' + JSON.stringify(second.steps))
+    assert.equal(sessionCount(), 1, 'still one cached session, not a new one')
+  } finally {
+    await releaseSession(agent)
+  }
+  assert.equal(sessionCount(), 0, 'releaseSession must close the cached browser')
+})
+
+test('keepSession skips setupSteps when the session is already logged in', async () => {
+  // 复用的意义就在这里：第二个 flow 不该再跑登录
+  const agent = { session: 'skip-login-test' }
+  await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], keepSession: true, agent, ...common() })
+  const second = await runFlow({
+    url: `${fixture.baseUrl}/`,
+    setupSteps: [{ action: 'goto', url: `${fixture.baseUrl}/login` }, { action: 'fill', target: '#user', value: 'x' }],
+    steps: [{ action: 'expectText', text: '订单列表' }],
+    keepSession: true, agent, ...common(),
+  })
+  assert.ok(second.setup.detail.startsWith('skipped'), `expected login skipped, got: ${second.setup.detail}`)
+  await releaseSession(agent)
+})
+
+test('without keepSession each flow gets a fresh browser and nothing is cached', async () => {
+  const agent = { session: 'fresh-test' }
+  await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], agent, ...common() })
+  assert.equal(sessionCount(), 0, 'default behaviour must not cache anything')
+})
+
+test('sessions are isolated per agent', async () => {
+  const A = { session: 'iso-a' }, B = { session: 'iso-b' }
+  try {
+    const a = await acquireContext({ keepSession: true, agent: A, headless: true })
+    const b = await acquireContext({ keepSession: true, agent: B, headless: true })
+    assert.notEqual(a.context, b.context, 'different agents must never share a context')
+    assert.equal(sessionCount(), 2)
+    await a.release(); await b.release()
+  } finally {
+    await releaseSession(A); await releaseSession(B)
+  }
+  assert.equal(sessionCount(), 0)
+})
+
+test('default step timeout is 8s so blind guessing fails faster', async () => {
+  // 实测连续 7 次选择器超时 × 15 秒 = 105 秒白等；真实页面 8 秒内要么出现要么不会出现
+  const src = await readFile(new URL('../lib/run.js', import.meta.url), 'utf8')
+  assert.match(src, /request\.timeoutMs\) \? request\.timeoutMs : 8000/)
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

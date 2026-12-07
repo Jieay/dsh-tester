@@ -297,7 +297,7 @@
     }
   },
   "web_flow": {
-    "description": "在真实 Chromium 浏览器里执行一条声明的用户旅程——打开、点击、填表、提交——并报告是哪一步断的。每一步是一个动作或一条断言，结果里包含页面 console 报错、失败请求、HTTP ≥ 400 响应、截图，以及白屏判定。 断言类动作：expectVisible / expectHidden / expectDisabled / expectEnabled / expectText / expectUrl / expectValue / expectNoErrors（可用 allow 声明预期内的错误模式，如 [\"404\"]）。**script**：原语搞不定时的逃生通道（picker 弹层、canvas、拖拽），写一段 Playwright，必须填 reason 说明为什么原语不行；只能在原语至少失败一次后使用。",
+    "description": "在真实 Chromium 浏览器里执行一条声明的用户旅程——打开、点击、填表、提交——并报告是哪一步断的。每一步是一个动作或一条断言，结果里包含页面 console 报错、失败请求、HTTP ≥ 400 响应、截图，以及白屏判定。 断言类动作：expectVisible / expectHidden / expectDisabled / expectEnabled / expectText / expectUrl / expectValue / expectNoErrors（可用 allow 声明预期内的错误模式，如 [\"404\"]）。**script**：原语搞不定时的逃生通道（picker 弹层、canvas、拖拽），写一段 Playwright，必须填 reason 说明为什么原语不行；只能在原语至少失败一次后使用。 **会话复用**：同一账号连续测多条用例时传 `keepSession: true`，登录只做一次，后续 flow 自动跳过 setupSteps。切账号前必须 `closeSession: true`，否则 cookie 会串。",
     "timeoutMs": 300000,
     "parameters": {
       "type": "object",
@@ -414,7 +414,7 @@
         },
         "timeoutMs": {
           "type": "integer",
-          "description": "单步超时，单位毫秒；默认 15000。"
+          "description": "单步默认超时（毫秒），默认 8000。某个步骤慢可单独在 step.timeoutMs 里放宽。"
         },
         "stopOnFailure": {
           "type": "boolean",
@@ -430,6 +430,14 @@
         "projectDir": {
           "type": "string",
           "description": "被测项目的根目录（知识目录 .dsh-tester/knowledge/ 在它下面）。被测项目不是当前会话目录时必须传，否则找不到经验。"
+        },
+        "keepSession": {
+          "type": "boolean",
+          "description": "复用本会话的浏览器会话：登录态（cookie）保留，后续 flow 自动跳过 setupSteps 里的登录。同一账号连续跑多条用例时开；切账号前先跑一次 closeSession: true。默认 false（每次新建）。"
+        },
+        "closeSession": {
+          "type": "boolean",
+          "description": "关闭本会话缓存的浏览器。切账号、登出、或一组测试结束时用。"
         }
       },
       "required": [
