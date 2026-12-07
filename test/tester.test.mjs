@@ -1038,6 +1038,21 @@ test('an unspecified channel does not evict the cached session', async () => {
   }
 })
 
+test('closeSession on the last flow returns instead of deadlocking on its own lock', async () => {
+  // 实测：两个测试角色在最后一条 flow（closeSession:true）上挂了 11 分钟。
+  // releaseSession 内部 await 自己持有的锁，而锁只有 release() 才解——自己等自己。
+  const agent = { session: 'close-deadlock' }
+  await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], keepSession: true, agent, ...common() })
+  const started = Date.now()
+  const last = await Promise.race([
+    runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], keepSession: true, closeSession: true, agent, ...common() }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('closeSession flow did not return within 20s: deadlock')), 20_000)),
+  ])
+  assert.equal(last.ok, true, JSON.stringify(last.steps))
+  assert.ok(Date.now() - started < 20_000)
+  assert.equal(sessionCount(), 0, 'the session must be gone after closeSession')
+})
+
 test('sessions are isolated per agent', async () => {
   const A = { session: 'iso-a' }, B = { session: 'iso-b' }
   try {
