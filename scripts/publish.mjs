@@ -38,17 +38,26 @@ const fail = (msg) => { console.error(c.red(`✗ ${msg}`)); process.exit(1) }
 const ok = (msg) => console.log(c.green(`✓ ${msg}`))
 const step = (msg) => console.log(c.dim(`\n▸ ${msg}`))
 
-/** 跑一个命令，返回 stdout；非零退出直接失败。 */
-function run(cmd, args, { cwd = ROOT, env = process.env, allowFail = false } = {}) {
-  const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8' })
-  if (r.status !== 0 && !allowFail) {
-    fail(`${cmd} ${args.join(' ')} 失败（exit ${r.status}）\n${r.stderr || r.stdout}`)
+/**
+ * 跑一个命令，返回 stdout；非零退出直接失败。
+ *
+ * inherit=true 时把 stdio 直接交给子进程：npm publish 遇到 2FA 会打印一个链接
+ * 等你在浏览器里确认，这时如果用管道捕获输出，npm 等你、脚本等 npm，直接死锁。
+ * 交互式命令必须 inherit。
+ */
+function run(cmd, args, { cwd = ROOT, env = process.env, allowFail = false, inherit = false } = {}) {
+  const r = spawnSync(cmd, args, cwd === ROOT && inherit
+    ? { cwd, env, stdio: 'inherit' }
+    : { cwd, env, encoding: 'utf8' })
+  const status = r.status ?? 1
+  if (status !== 0 && !allowFail) {
+    fail(`${cmd} ${args.join(' ')} 失败（exit ${status}）${inherit ? '' : `\n${r.stderr || r.stdout}`}`)
   }
-  return { stdout: r.stdout ?? '', stderr: r.stderr ?? '', status: r.status }
+  return { stdout: r.stdout ?? '', stderr: r.stderr ?? '', status }
 }
 
 /** 只对 npmjs.org 生效的 npm 调用，绕开默认的 npmmirror。 */
-const npm = (args, opts) => run('npm', [...args, `--registry=${REGISTRY}`], opts)
+const npm = (args, opts = {}) => run('npm', [...args, `--registry=${REGISTRY}`], opts)
 
 async function main() {
   const args = new Set(process.argv.slice(2))
@@ -120,10 +129,10 @@ async function main() {
 
   // ── 6. 发布 ──────────────────────────────────────────
   step('npm publish')
-  const pub = npm(['publish'], { allowFail: true })
-  process.stdout.write(pub.stdout)
+  console.log(c.dim('  账号开了 2FA 时 npm 会打印一个链接，在浏览器里确认即可；这里会等你。'))
+  const pub = npm(['publish'], { allowFail: true, inherit: true })
   if (pub.status !== 0) {
-    fail(`publish 失败（exit ${pub.status}）\n${pub.stderr}`)
+    fail(`publish 失败（exit ${pub.status}）。常见原因：浏览器里没完成 2FA 确认；或版本已存在。`)
   }
   // npm 返回 202「正在处理」时退出码也是 0，所以下面必须真实安装验证
 
