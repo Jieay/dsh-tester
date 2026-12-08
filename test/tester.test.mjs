@@ -1333,6 +1333,30 @@ test('knowledge proposals go through an inbox so the lead cannot lose them', asy
   }
 })
 
+test('parallel knowledge proposals cannot corrupt or overwrite the shared inbox', async () => {
+  // 实测 rt2-build/core 并行 propose，inbox 出现 invalid UTF-8、条目错乱，主 agent 只能按报告原文补。
+  const { knowledgeTarget } = await import('../lib/run.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-inbox-race-'))
+  try {
+    await Promise.all(Array.from({ length: 8 }, (_, i) => knowledgeTarget({
+      workingDirectory: proj,
+      mode: 'propose',
+      who: `tester-${i}`,
+      entry: { url: 'http://x/?m=a', title: `提议-${i}`, why: `原因-${i}`, code: `// code-${i}`, verifiedAt: 'selfcheck', source: `flow-${i}` },
+    })))
+    const inbox = await knowledgeTarget({ workingDirectory: proj, mode: 'inbox' })
+    assert.equal(inbox.count, 8, 'every concurrent proposal must survive')
+    assert.equal(new Set(inbox.items.map((i) => i.id)).size, 8, 'ids must be unique')
+    const raw = await readFile(join(proj, '.dsh-tester', 'knowledge', 'inbox.md'), 'utf8')
+    assert.ok(!raw.includes('\uFFFD'), 'inbox must remain valid UTF-8')
+    for (let i = 0; i < 8; i += 1) {
+      assert.equal((raw.match(new RegExp(`提议-${i}`, 'g')) ?? []).length, 1, `proposal ${i} must appear exactly once`)
+    }
+  } finally {
+    await rm(proj, { recursive: true, force: true })
+  }
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',
