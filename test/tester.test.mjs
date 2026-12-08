@@ -282,7 +282,9 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /分组按预估耗时均衡/)
   assert.match(registered.text, /任务收尾时必做.*mode: "inbox"/)
   assert.match(registered.text, /不要凭记忆写/)
-  assert.match(registered.text, /mode: "write"\` 写入再 \`mode: "resolve"\` 勾掉/)
+  assert.match(registered.text, /mode: "write"\` 写入，再 \`mode: "resolve"\` 勾掉/)
+  assert.match(registered.text, /不要删除或清空 inbox\.md/)
+  assert.match(registered.text, /只 resolve 不 write、删 inbox，都不算处理完成/)
   assert.match(registered.text, /web_status/)
   // 主 agent 要接住经验提议，并用工具写而不是 cat >>
   assert.match(registered.text, /收尾信息不完整.*先 \`send_message\` 要它补完整报告/)
