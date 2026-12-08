@@ -210,7 +210,7 @@ web_flow(name: "排序-点3次", ...)
 | --- | --- |
 | 理解阶段 | `web_knowledge` 查被测 URL 相关的经验，有就直接用 |
 | 原语失败后、写 script 前 | 再查一次，别重复造 |
-| 报告末尾 | 每条提议先 `web_knowledge` `mode: "propose"` **登记到待确认清单**，再列在报告里 |
+| 报告末尾 | 每条提议先 `web_knowledge` `mode: "propose"` **登记到待确认清单**，再列在报告里。标 `level: high`（下次还会遇到/会重复踩 ≥1 分钟）或 `normal`，**不要全标 high** |
 | **报告发出去之后** | 模式一：**紧接着 `ask_user_question` 问用户**要不要写入；模式二：报告里写「已登记到 inbox，待主 agent 确认」。**不要只埋在 report.md 里**——实测没人看 |
 | 确认后 | `web_knowledge` `mode: write` 写入。**不经确认不写**，那是项目文件 |
 

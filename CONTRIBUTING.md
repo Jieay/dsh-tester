@@ -142,6 +142,12 @@ CHANGELOG 里写清**这个缺陷是怎么被发现的**——下一个人能据
 2. **改 `cordis.patch.yml` 后必须在运行中的 profile 里重装**：`plugin_manager` 的
    `remove_bundle` 再 `install_bundle`。重复 `install_bundle` 会返回 `already-installed`，
    不会重新应用补丁。
+3. **改完代码必须重启 DSH，不要相信 `applied`。** DSH 用原生 `import()` 加载插件，
+   Node 对同一个 `file://` URL 在进程内只加载一次；`remove_bundle` + `install_bundle`
+   不清这个缓存。入口文件可能热重载，但进程里已缓存的依赖模块不会失效——
+   实测两次都是「文件里明明有这个导出，加载器报没有」：
+   0.11.0 的 `renderKnowledge`、0.11.4 的 `renderInbox`。
+   **本地新进程 `import()` 正常 ≠ 运行中的 DSH 正常**——单测都在新进程，测不出这个。
 
 ### 发布（维护者）
 

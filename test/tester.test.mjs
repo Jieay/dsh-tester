@@ -895,6 +895,7 @@ test('every tool output declares the knowledge field in its schema', async () =>
   }
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
   assert.deepEqual(schemas.web_knowledge.parameters.properties.mode.enum, ['read', 'write', 'propose', 'inbox', 'resolve'])
+  assert.deepEqual(schemas.web_knowledge.parameters.properties.level.enum, ['high', 'normal'])
   assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
   for (const tool of ['web_flow', 'web_audit', 'web_query']) assert.ok(schemas[tool].outputSchema.properties.knowledgeHint, `${tool} must declare knowledgeHint`)
   // 通用检查：schema 声明的每个参数，index.js 必须透传给底层函数。
@@ -1300,8 +1301,8 @@ test('knowledge proposals go through an inbox so the lead cannot lose them', asy
   const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-inbox-'))
   try {
     // 两个测试角色各自登记
-    for (const [who, title] of [['tester-g1', 'userpicker 弹层关不掉'], ['tester-g3', 'dtable 冻结列分栏']]) {
-      const r = await knowledgeTarget({ workingDirectory: proj, mode: 'propose', who, entry: { url: 'http://x/?m=a', title, why: '原语不行', code: '// x', verifiedAt: '22.5.723', source: 'flow-1' } })
+    for (const [who, title, level] of [['tester-g1', 'userpicker 弹层关不掉', undefined], ['tester-g3', 'dtable 冻结列分栏', 'high']]) {
+      const r = await knowledgeTarget({ workingDirectory: proj, mode: 'propose', who, entry: { url: 'http://x/?m=a', title, why: '原语不行', code: '// x', verifiedAt: '22.5.723', source: 'flow-1', level } })
       assert.equal(r.ok, true); assert.match(r.message, /待确认清单/)
     }
     // 缺字段拒绝
@@ -1310,6 +1311,10 @@ test('knowledge proposals go through an inbox so the lead cannot lose them', asy
     const inbox = await knowledgeTarget({ workingDirectory: proj, mode: 'inbox' })
     assert.equal(inbox.count, 2)
     assert.ok(inbox.items.every((i) => i.id), 'each proposal carries an id')
+    // 高复用排前，默认 normal——29 条平铺时先看到「下次还会踩」的
+    assert.equal(inbox.items[0].title, 'dtable 冻结列分栏')
+    assert.equal(inbox.items[0].level, 'high')
+    assert.equal(inbox.items[1].level, 'normal', 'unspecified level defaults to normal')
     // 采纳第一条：写入正式经验，再勾掉
     const first = inbox.items[0]
     await knowledgeTarget({ workingDirectory: proj, mode: 'write', entry: { url: 'http://x/?m=a', title: first.title, why: '原语不行', code: '// x', verifiedAt: '22.5.723', source: 'flow-1' } })
