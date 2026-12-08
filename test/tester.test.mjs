@@ -1152,6 +1152,27 @@ test('keepSession refuses to run as a different account than setupSteps declares
   }
 })
 
+test('the account guard reads the account field, never the password', async () => {
+  // 之前按「值像不像账号」猜：纯字母数字的密码会被当成账号，守卫比对错对象
+  const agent = { session: 'pw-not-account' }
+  try {
+    await runFlow({ url: `${fixture.baseUrl}/login`, setupSteps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'fill', target: '#pass', value: 'secret99' },
+      { action: 'click', target: 'role=button[name="登录"]' },
+    ], steps: [{ action: 'expectText', text: '已登录' }], keepSession: true, agent, ...common() })
+    // 同一个账号 alice 再次 keepSession：密码不同不该触发拒绝
+    const r = await runFlow({ url: `${fixture.baseUrl}/`, setupSteps: [
+      { action: 'fill', target: '#user', value: 'alice' },
+      { action: 'fill', target: '#pass', value: 'other' },
+    ], steps: [{ action: 'expectText', text: '订单列表' }], keepSession: true, agent, ...common() })
+    assert.equal(r.ok, true, 'same account with a different password must not be refused')
+    assert.ok(r.setup.detail.startsWith('skipped'), r.setup.detail)
+  } finally {
+    await releaseSession(agent)
+  }
+})
+
 test('sessions are isolated per agent', async () => {
   const A = { session: 'iso-a' }, B = { session: 'iso-b' }
   try {
