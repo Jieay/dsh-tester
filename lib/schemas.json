@@ -798,7 +798,7 @@
     }
   },
   "web_knowledge": {
-    "description": "读或写**本项目**的测试经验（.dsh-tester/knowledge/）。测试前先读：同一个被测对象之前踩过的坑、原语搞不定时怎么写 script，都在这里，不用每次从零摸。写：测试报告末尾列「建议新增的经验」，**经用户或主 agent 确认后**再调用 write，不要直接写。",
+    "description": "读或写**本项目**的测试经验（.dsh-tester/knowledge/）。**测试角色**：报告末尾的经验提议用 `mode: \"propose\"` 登记到待确认清单（不要只写在报告里——实测 7 个角色的提议主 agent 最后漏了 3 条）。**主 agent / 用户**：任务收尾时 `mode: \"inbox\"` 看清单，逐条决定；采纳的 `mode: \"write\"` 写入再 `mode: \"resolve\"` 勾掉。测试前先 `mode: \"read\"` 查经验：同一个被测对象之前踩过的坑、原语搞不定时怎么写 script，都在这里。",
     "parameters": {
       "type": "object",
       "properties": {
@@ -806,9 +806,12 @@
           "type": "string",
           "enum": [
             "read",
-            "write"
+            "write",
+            "propose",
+            "inbox",
+            "resolve"
           ],
-          "description": "read（默认）查经验；write 写入（需确认）。"
+          "description": "read 查经验（默认）；propose 测试角色登记提议；inbox 看待确认清单；write 写入正式经验（需确认）；resolve 勾掉一条提议。"
         },
         "urls": {
           "type": "array",
@@ -828,6 +831,18 @@
         "projectDir": {
           "type": "string",
           "description": "被测项目根目录。不传用会话工作目录；被测项目在子目录时必须传。"
+        },
+        "id": {
+          "type": "string",
+          "description": "resolve：提议的 id（从 inbox 返回里取）。"
+        },
+        "note": {
+          "type": "string",
+          "description": "resolve：处理说明（采纳/不采纳 + 原因）。"
+        },
+        "who": {
+          "type": "string",
+          "description": "propose：提议者名字（如 tester-retest-g1）。"
         }
       }
     },
@@ -851,7 +866,8 @@
           "type": "array",
           "items": {
             "type": "object"
-          }
+          },
+          "description": "read：经验文件；inbox：待确认提议。"
         },
         "path": {
           "type": "string"

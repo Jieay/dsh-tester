@@ -280,11 +280,13 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /独立验证点可以并行委派/)
   assert.match(registered.text, /有依赖的链路.*必须串行/)
   assert.match(registered.text, /分组按预估耗时均衡/)
+  assert.match(registered.text, /任务收尾时必做.*mode: "inbox"/)
+  assert.match(registered.text, /不要凭记忆写/)
+  assert.match(registered.text, /mode: "write"\` 写入再 \`mode: "resolve"\` 勾掉/)
   assert.match(registered.text, /web_status/)
   // 主 agent 要接住经验提议，并用工具写而不是 cat >>
   assert.match(registered.text, /收尾信息不完整.*先 \`send_message\` 要它补完整报告/)
   assert.match(registered.text, /不要自己去翻产物目录重新推/)
-  assert.match(registered.text, /建议新增的经验.*要接住/)
   assert.match(registered.text, /不要用 bash 往 \.md 里 cat >>/)
   assert.match(registered.text, /经验是要进 git 的/)
   assert.match(registered.text, /先出测试计划/)
@@ -510,7 +512,7 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /先试原语/)
   assert.match(design.content, /不要自己搭脚手架|不是自己搭脚手架/)
   assert.match(design.content, /### 项目测试经验/)
-  assert.match(design.content, /只提议/)
+  assert.match(design.content, /报告末尾.*propose/)
   assert.match(design.content, /经验不是真理/)
   // 并行与会话复用
   assert.match(design.content, /### 哪些能并行，哪些必须串行/)
@@ -523,6 +525,7 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /验证「缺失」要反向断言/)
   assert.match(design.content, /### 最后一条消息必须是完整报告/)
   assert.match(design.content, /\*\*怎么分组\*\*.*总时长 = 最慢的那组/)
+  assert.match(design.content, /mode: "propose"`?\s*\*\*登记到待确认清单/)
   assert.match(design.content, /写操作按只读的 2–3 倍估耗时/)
   // 路由描述要让模型在「要开测」时加载它
   assert.match(design.whenToUse, /测一下/)
@@ -891,6 +894,7 @@ test('every tool output declares the knowledge field in its schema', async () =>
     assert.ok(schemas[tool].parameters.properties.projectDir, `${tool} must accept projectDir`)
   }
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
+  assert.deepEqual(schemas.web_knowledge.parameters.properties.mode.enum, ['read', 'write', 'propose', 'inbox', 'resolve'])
   assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
   for (const tool of ['web_flow', 'web_audit', 'web_query']) assert.ok(schemas[tool].outputSchema.properties.knowledgeHint, `${tool} must declare knowledgeHint`)
   // 通用检查：schema 声明的每个参数，index.js 必须透传给底层函数。
@@ -1029,9 +1033,9 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /web_status.*巡查/)
   assert.match(persona, /busy.*超过 5 分钟/)
   // 经验：提议之后必须问，不能只埋在 report.md
-  assert.match(persona, /报告发出去之后，这件事没完/)
+  assert.match(persona, /报告发出去之前.*登记到待确认清单/)
   assert.match(persona, /紧接着用 `ask_user_question` 问用户/)
-  assert.match(persona, /不要只把经验埋在 report\.md 里/)
+  assert.match(persona, /不要只写在报告里/)
   assert.match(persona, /用普通账号的身份打开管理员页面/)
   assert.match(persona, /这是理解阶段的第一步，不是可选项/)
   assert.match(persona, /传 `name`.*功能点-动作/)
@@ -1042,6 +1046,9 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /报告是流程的最后一步，不是可选的收尾/)
   assert.match(persona, /你的最后一条消息必须是完整报告/)
   assert.match(persona, /分组要均衡.*总时长 = 最慢那组/)
+  // 经验走 inbox，不靠记忆
+  assert.match(persona, /报告发出去之前[\s\S]{0,80}mode: "propose"` 登记到待确认清单\*\*/)
+  assert.match(persona, /漏了 3 条/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
@@ -1283,6 +1290,40 @@ test('a knowledge file updated during the run triggers a re-read hint', async ()
     assert.equal(r3.knowledgeHint, undefined, 'hint must fire once per change')
   } finally {
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('knowledge proposals go through an inbox so the lead cannot lose them', async () => {
+  // 实测：7 个角色各提一条经验，主 agent 最后凭记忆写，漏了 3 条最痛的。
+  // 提议登记到 inbox.md，主 agent 看清单逐条处理，不靠记忆。
+  const { knowledgeTarget } = await import('../lib/run.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-inbox-'))
+  try {
+    // 两个测试角色各自登记
+    for (const [who, title] of [['tester-g1', 'userpicker 弹层关不掉'], ['tester-g3', 'dtable 冻结列分栏']]) {
+      const r = await knowledgeTarget({ workingDirectory: proj, mode: 'propose', who, entry: { url: 'http://x/?m=a', title, why: '原语不行', code: '// x', verifiedAt: '22.5.723', source: 'flow-1' } })
+      assert.equal(r.ok, true); assert.match(r.message, /待确认清单/)
+    }
+    // 缺字段拒绝
+    await assert.rejects(() => knowledgeTarget({ workingDirectory: proj, mode: 'propose', entry: { title: 't' } }), /propose 需要 entry\.why/)
+    // 主 agent 看清单：两条，带 id
+    const inbox = await knowledgeTarget({ workingDirectory: proj, mode: 'inbox' })
+    assert.equal(inbox.count, 2)
+    assert.ok(inbox.items.every((i) => i.id), 'each proposal carries an id')
+    // 采纳第一条：写入正式经验，再勾掉
+    const first = inbox.items[0]
+    await knowledgeTarget({ workingDirectory: proj, mode: 'write', entry: { url: 'http://x/?m=a', title: first.title, why: '原语不行', code: '// x', verifiedAt: '22.5.723', source: 'flow-1' } })
+    const done = await knowledgeTarget({ workingDirectory: proj, mode: 'resolve', id: first.id, note: '采纳' })
+    assert.match(done.message, /已勾掉/)
+    const after = await knowledgeTarget({ workingDirectory: proj, mode: 'inbox' })
+    assert.equal(after.count, 1, 'resolved proposal leaves the inbox')
+    // 正式经验里有了
+    const read = await knowledgeTarget({ workingDirectory: proj, urls: ['http://x/?m=a'] })
+    assert.ok(read.items[0].content.includes(first.title))
+    // 勾不存在的 id 报错
+    await assert.rejects(() => knowledgeTarget({ workingDirectory: proj, mode: 'resolve', id: 'nope' }), /没找到/)
+  } finally {
+    await rm(proj, { recursive: true, force: true })
   }
 })
 

@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs'
 import { knowledgeTarget, losslessJson } from './lib/run.js'
-import { renderKnowledge, workingDirectoryOf } from './lib/shared.js'
+import { renderInbox, renderKnowledge, workingDirectoryOf } from './lib/shared.js'
 
 const SCHEMAS = JSON.parse(readFileSync(new URL('./lib/schemas.json', import.meta.url), 'utf8'))
 
@@ -27,7 +27,13 @@ export function apply(ctx) {
     description: kSchema.description,
     parameters: kSchema.parameters,
     timeoutMs: kSchema.timeoutMs,
-    output: { schema: kSchema.outputSchema, render: (_a, v) => [{ type: 'text', text: v.mode === 'write' ? v.message : renderKnowledge(v) }] },
+    output: {
+      schema: kSchema.outputSchema,
+      render: (_a, v) => [{
+        type: 'text',
+        text: v.mode === 'inbox' ? renderInbox(v) : (v.mode === 'write' || v.mode === 'propose' || v.mode === 'resolve') ? v.message : renderKnowledge(v),
+      }],
+    },
     execute: async (args, exec) => {
       const wd = workingDirectoryOf(ctx, exec.agent)
       const out = await knowledgeTarget({ ...args, workingDirectory: args.projectDir ?? wd })
