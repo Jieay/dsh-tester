@@ -1222,6 +1222,21 @@ test('default step timeout is 8s so blind guessing fails faster', async () => {
   assert.match(src, /request\.timeoutMs\) \? request\.timeoutMs : 8000/)
 })
 
+test('web_knowledge is registered at host layer so the lead can write knowledge', async () => {
+  // 实测：主 agent（standard 预设）确认经验后要写入，但它没有 web_knowledge——这个工具只在
+  // tester 预设的 index.js 里注册。它只能 bash cat >> 手拼，格式没保障。
+  const mod = await import('../knowledge.js')
+  const registered = []
+  mod.apply({ effect: (f) => f(), tools: { register: (t) => registered.push(t.name) }, workingDirectory: { get: () => process.cwd() } })
+  assert.deepEqual(registered, ['web_knowledge'], 'knowledge.js must register exactly web_knowledge')
+  // index.js 不再重复注册（tester 预设下两份会冲突）
+  const indexSrc = await readFile(new URL('../index.js', import.meta.url), 'utf8')
+  assert.equal((indexSrc.match(/name: 'web_knowledge'/g) ?? []).length, 0, 'index.js must not register web_knowledge any more')
+  // cordis.patch.yml host 层有这个条目
+  const patch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
+  assert.match(patch, /- id: tester-knowledge\n {6}name: '@jieay\/dsh-tester\/knowledge'/)
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

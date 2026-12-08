@@ -18,6 +18,10 @@
     # 没有这一条，模型只会把 tester_subagent 当成通用子代理，不会主动使用。
     - id: tester-usage
       name: '@jieay/dsh-tester/usage'
+    # web_knowledge 放 host 层：standard 预设的主 agent 要「确认经验并写入」，
+    # 之前它没这个工具，只能 bash cat >> 手拼。tester 预设下 index.js 不再重复注册。
+    - id: tester-knowledge
+      name: '@jieay/dsh-tester/knowledge'
 
     # ── 0b) 教程提示词技能（Host 层）───────────────────────────────────────
     # 注册 skill `frontend-verify-rules`：教 Agent 怎么检查并补写项目的 AGENTS.md

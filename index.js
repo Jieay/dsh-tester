@@ -39,7 +39,7 @@ const SCHEMAS = JSON.parse(readFileSync(new URL('./lib/schemas.json', import.met
  * @param {object | undefined} agent the calling agent.
  * @returns {string} the absolute working directory.
  */
-function workingDirectoryOf(ctx, agent) {
+export function workingDirectoryOf(ctx, agent) {
   try {
     if (agent) return ctx.workingDirectory.get(agent.session)
   } catch {
@@ -434,21 +434,7 @@ export function apply(ctx, config) {
     isConcurrencySafe: () => true,
   }))
 
-  const kSchema = SCHEMAS.web_knowledge
-  ctx.effect(() => ctx.tools.register({
-    name: 'web_knowledge',
-    description: kSchema.description,
-    parameters: kSchema.parameters,
-    timeoutMs: kSchema.timeoutMs,
-    output: { schema: kSchema.outputSchema, render: (_a, v) => [{ type: 'text', text: v.mode === 'write' ? v.message : renderKnowledge(v) }] },
-    execute: async (args, exec) => {
-      const wd = workingDirectoryOf(ctx, exec.agent)
-      // 被测项目在子目录时，会话 cwd 下没有 knowledge/——必须让调用方能指定项目根
-      const out = await knowledgeTarget({ ...args, workingDirectory: args.projectDir ?? wd })
-      return losslessJson(out)
-    },
-    isConcurrencySafe: () => true,
-  }))
+  // web_knowledge 由 ./knowledge.js 独立注册（host 层），standard 预设的主 agent 也要用它。
 
   const sSchema = SCHEMAS.web_status
   ctx.effect(() => ctx.tools.register({
@@ -482,7 +468,7 @@ function renderStatus(v) {
  * @param {object} v web_knowledge 的 read 结果。
  * @returns {string} markdown。
  */
-function renderKnowledge(v) {
+export function renderKnowledge(v) {
   if (v.count === 0) return `# 测试经验：无\n\n目录 ${v.dir} 里还没有和本次相关的经验。\n这是第一次测这个对象，或者之前的经验没写进来。`
   const lines = [`# 测试经验：${v.count} 条相关`, '']
   for (const it of v.items) {
