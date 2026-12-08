@@ -280,6 +280,8 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /有依赖的链路.*必须串行/)
   assert.match(registered.text, /web_status/)
   // 主 agent 要接住经验提议，并用工具写而不是 cat >>
+  assert.match(registered.text, /收尾信息不完整.*先 \`send_message\` 要它补完整报告/)
+  assert.match(registered.text, /不要自己去翻产物目录重新推/)
   assert.match(registered.text, /建议新增的经验.*要接住/)
   assert.match(registered.text, /不要用 bash 往 \.md 里 cat >>/)
   assert.match(registered.text, /经验是要进 git 的/)
@@ -517,6 +519,7 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /不要只埋在 report\.md 里/)
   assert.match(design.content, /别睡固定时长/)
   assert.match(design.content, /验证「缺失」要反向断言/)
+  assert.match(design.content, /### 最后一条消息必须是完整报告/)
   // 路由描述要让模型在「要开测」时加载它
   assert.match(design.whenToUse, /测一下/)
   assert.match(design.description, /测试计划/)
@@ -1030,6 +1033,9 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   // 断言方向：验证缺失用 expectHidden，不要 expectVisible 等超时
   assert.match(persona, /断言方向要对/)
   assert.match(persona, /验证 bug 存在 = 断言正确行为\*\*不发生\*\*/)
+  // 报告是流程最后一步，不是可选收尾
+  assert.match(persona, /报告是流程的最后一步，不是可选的收尾/)
+  assert.match(persona, /你的最后一条消息必须是完整报告/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
