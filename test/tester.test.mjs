@@ -1000,6 +1000,7 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /不要只把经验埋在 report\.md 里/)
   assert.match(persona, /用普通账号的身份打开管理员页面/)
   assert.match(persona, /这是理解阶段的第一步，不是可选项/)
+  assert.match(persona, /传 `name`.*功能点-动作/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
@@ -1103,6 +1104,29 @@ test('web_status reports which session is busy and for how long', async () => {
     await releaseSession(agent)
   }
   assert.equal(listSessions().some((x) => x.key === 'status-test'), false)
+})
+
+test('a named flow puts the name in its artifact directory', async () => {
+  // 94 个目录里 19 个叫 login——没有名字，找「提测那一步的截图」要逐个打开 report.md
+  const base = await mkdtemp(join(tmpdir(), 'dsh-tester-name-'))
+  try {
+    const r = await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], name: '提测/选构建: 第2次', artifactsDir: base, settleMs: 100, headless: true })
+    assert.equal(r.ok, true)
+    const leaf = basename(r.artifactsDir)
+    // 路径分隔符和冒号直接去掉，空格变连字符
+    assert.match(leaf, /_flow_提测选构建-第2次$/, `name must be sanitised into the dir name: ${leaf}`)
+    assert.ok(!/[\\/:%]/.test(leaf), 'path separators must be stripped')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+  // 不传 name 时保持老格式
+  const base2 = await mkdtemp(join(tmpdir(), 'dsh-tester-noname-'))
+  try {
+    const r = await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], artifactsDir: base2, settleMs: 100, headless: true })
+    assert.match(basename(r.artifactsDir), /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}_flow(-[a-z0-9]{5})?$/)
+  } finally {
+    await rm(base2, { recursive: true, force: true })
+  }
 })
 
 test('flow report carries durationMs', async () => {

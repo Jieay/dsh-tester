@@ -114,6 +114,10 @@
         "projectDir": {
           "type": "string",
           "description": "被测项目的根目录（知识目录 .dsh-tester/knowledge/ 在它下面）。被测项目不是当前会话目录时必须传，否则找不到经验。"
+        },
+        "name": {
+          "type": "string",
+          "description": "这条用例的名字，会进产物目录名（如 `提测-选构建`、`登录-小海`），让人一眼找到截图。建议「功能点-动作」。不传只有时间戳，找起来要逐个打开 report。"
         }
       },
       "required": [
@@ -438,6 +442,10 @@
         "closeSession": {
           "type": "boolean",
           "description": "关闭本会话缓存的浏览器。切账号、登出、或一组测试结束时用。"
+        },
+        "name": {
+          "type": "string",
+          "description": "这条用例的名字，会进产物目录名（如 `提测-选构建`、`登录-小海`），让人一眼找到截图。建议「功能点-动作」。不传只有时间戳，找起来要逐个打开 report。"
         }
       },
       "required": [
@@ -664,6 +672,10 @@
         "projectDir": {
           "type": "string",
           "description": "被测项目的根目录（知识目录 .dsh-tester/knowledge/ 在它下面）。被测项目不是当前会话目录时必须传，否则找不到经验。"
+        },
+        "name": {
+          "type": "string",
+          "description": "这条用例的名字，会进产物目录名（如 `提测-选构建`、`登录-小海`），让人一眼找到截图。建议「功能点-动作」。不传只有时间戳，找起来要逐个打开 report。"
         }
       },
       "required": [
