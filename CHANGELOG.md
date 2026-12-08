@@ -5,6 +5,16 @@
 
 ## [未发布]
 
+## [0.11.1] - 2026-12-08
+
+### 修复：0.11.0 装不上
+
+`knowledge.js` 从 `./index.js` 导入 `renderKnowledge` / `workingDirectoryOf`，DSH 加载器报
+`does not provide an export named 'renderKnowledge'`——通过 exports map 解析出来的 `index.js`
+和主入口不是同一个模块实例。本地 `import()` 和单测都在同一进程，测不出来。
+
+两个 helper 挪到 `lib/shared.js`，两个入口都从它导入。加静态检查：`knowledge.js` 不许 import `index.js`。
+
 ## [0.11.0] - 2026-12-08
 
 ### 复验 v0.10.9（模式二，项目视角回归，35 分钟 / 23 次 flow）

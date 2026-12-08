@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs'
 import { knowledgeTarget, losslessJson } from './lib/run.js'
-import { renderKnowledge, workingDirectoryOf } from './index.js'
+import { renderKnowledge, workingDirectoryOf } from './lib/shared.js'
 
 const SCHEMAS = JSON.parse(readFileSync(new URL('./lib/schemas.json', import.meta.url), 'utf8'))
 

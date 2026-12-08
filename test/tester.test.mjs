@@ -1235,6 +1235,11 @@ test('web_knowledge is registered at host layer so the lead can write knowledge'
   // cordis.patch.yml host 层有这个条目
   const patch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
   assert.match(patch, /- id: tester-knowledge\n {6}name: '@jieay\/dsh-tester\/knowledge'/)
+  // 两个入口不能互相依赖：DSH 加载 @jieay/dsh-tester/knowledge 时，它内部的 ./index.js
+  // 解析出的模块实例和主入口不是同一份，导出对不上（实测 "does not provide an export named"）。
+  // 同进程 import 测不出来，这里静态检查：knowledge.js 不许 import ../index.js 或 ./index.js。
+  const kSrc = await readFile(new URL('../knowledge.js', import.meta.url), 'utf8')
+  assert.ok(!/from\s+['"]\.?\.?\/index\.js['"]/.test(kSrc), 'knowledge.js must not import index.js (DSH loader gives it a different module instance)')
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

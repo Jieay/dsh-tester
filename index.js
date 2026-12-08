@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs'
 import { artifactDir, auditPages, knowledgeTarget, losslessJson, queryTarget, resolveUrl, runFlow } from './lib/run.js'
 import { listSessions } from './lib/session.js'
+import { renderKnowledge, workingDirectoryOf } from './lib/shared.js'
 import { auditReportMarkdown, flowReportMarkdown, queryReportMarkdown } from './lib/report.js'
 
 export const name = 'tester-tools'
@@ -39,15 +40,6 @@ const SCHEMAS = JSON.parse(readFileSync(new URL('./lib/schemas.json', import.met
  * @param {object | undefined} agent the calling agent.
  * @returns {string} the absolute working directory.
  */
-export function workingDirectoryOf(ctx, agent) {
-  try {
-    if (agent) return ctx.workingDirectory.get(agent.session)
-  } catch {
-    // Fall through to the process directory when the service is unavailable.
-  }
-  return process.cwd()
-}
-
 /**
  * Render a report as compact markdown for the model and the UI.
  * @param {object} value the tool result.
@@ -468,11 +460,3 @@ function renderStatus(v) {
  * @param {object} v web_knowledge 的 read 结果。
  * @returns {string} markdown。
  */
-export function renderKnowledge(v) {
-  if (v.count === 0) return `# 测试经验：无\n\n目录 ${v.dir} 里还没有和本次相关的经验。\n这是第一次测这个对象，或者之前的经验没写进来。`
-  const lines = [`# 测试经验：${v.count} 条相关`, '']
-  for (const it of v.items) {
-    lines.push(`## ${it.slug}（${it.entries} 条）`, '', it.content.trim(), '', `文件：${it.path}`, '')
-  }
-  return lines.join('\n')
-}
