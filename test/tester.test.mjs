@@ -18,6 +18,7 @@ import { auditPages, queryTarget, resolveUrl, runFlow } from '../lib/run.js'
 import { capture, looksLikeLoginUrl, prepareArtifacts } from '../lib/audit.js'
 import { queryReportMarkdown } from '../lib/report.js'
 import { acquireContext, listSessions, releaseSession, sessionCount } from '../lib/session.js'
+import { hintKnowledgeUpdate } from '../lib/shared.js'
 import { artifactDir, DEFAULT_ARTIFACTS_DIR } from '../lib/run.js'
 import { startFixture } from './fixture.mjs'
 
@@ -278,6 +279,7 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   // 独立验证点并行
   assert.match(registered.text, /独立验证点可以并行委派/)
   assert.match(registered.text, /有依赖的链路.*必须串行/)
+  assert.match(registered.text, /分组按预估耗时均衡/)
   assert.match(registered.text, /web_status/)
   // 主 agent 要接住经验提议，并用工具写而不是 cat >>
   assert.match(registered.text, /收尾信息不完整.*先 \`send_message\` 要它补完整报告/)
@@ -520,6 +522,8 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /别睡固定时长/)
   assert.match(design.content, /验证「缺失」要反向断言/)
   assert.match(design.content, /### 最后一条消息必须是完整报告/)
+  assert.match(design.content, /\*\*怎么分组\*\*.*总时长 = 最慢的那组/)
+  assert.match(design.content, /写操作按只读的 2–3 倍估耗时/)
   // 路由描述要让模型在「要开测」时加载它
   assert.match(design.whenToUse, /测一下/)
   assert.match(design.description, /测试计划/)
@@ -888,6 +892,7 @@ test('every tool output declares the knowledge field in its schema', async () =>
   }
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
   assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
+  for (const tool of ['web_flow', 'web_audit', 'web_query']) assert.ok(schemas[tool].outputSchema.properties.knowledgeHint, `${tool} must declare knowledgeHint`)
   // 通用检查：schema 声明的每个参数，index.js 必须透传给底层函数。
   // 实测第 4 次犯同一类错（projectDir / keepSession / script / name）：底层加了字段，入口没传，
   // 单测直接调库发现不了，只有真实任务跑出来才知道。读 index.js 源码静态检查。
@@ -1036,6 +1041,7 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   // 报告是流程最后一步，不是可选收尾
   assert.match(persona, /报告是流程的最后一步，不是可选的收尾/)
   assert.match(persona, /你的最后一条消息必须是完整报告/)
+  assert.match(persona, /分组要均衡.*总时长 = 最慢那组/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
@@ -1246,6 +1252,38 @@ test('web_knowledge is registered at host layer so the lead can write knowledge'
   // 同进程 import 测不出来，这里静态检查：knowledge.js 不许 import ../index.js 或 ./index.js。
   const kSrc = await readFile(new URL('../knowledge.js', import.meta.url), 'utf8')
   assert.ok(!/from\s+['"]\.?\.?\/index\.js['"]/.test(kSrc), 'knowledge.js must not import index.js (DSH loader gives it a different module instance)')
+})
+
+test('a knowledge file updated during the run triggers a re-read hint', async () => {
+  // 实测：3 个角色并行，G1 15:39 读到旧版 story-view，16:16 才读到新版——中间 37 分钟踩已解决的坑
+  const { appendKnowledge } = await import('../lib/knowledge.js')
+  const root = await mkdtemp(join(tmpdir(), 'dsh-tester-hint-'))
+  try {
+    const url = 'http://x/index.php?m=story&f=view'
+    await appendKnowledge(root, { url, title: '第一条', why: 'w', code: 'c', verifiedAt: 'v', source: 's' })
+    const { relevantKnowledge } = await import('../lib/knowledge.js')
+    const k1 = await relevantKnowledge(root, [url])
+    const r1 = {}
+    hintKnowledgeUpdate(r1, k1)
+    assert.equal(r1.knowledgeHint, undefined, 'first sight must not hint')
+    // 同一内容再读：不提示
+    const r1b = {}
+    hintKnowledgeUpdate(r1b, await relevantKnowledge(root, [url]))
+    assert.equal(r1b.knowledgeHint, undefined, 'unchanged file must not hint')
+    // 另一个角色写了新经验（mtime 变新）
+    await new Promise((r) => setTimeout(r, 20))
+    await appendKnowledge(root, { url, title: '第二条', why: 'w', code: 'c', verifiedAt: 'v', source: 's' })
+    const r2 = {}
+    hintKnowledgeUpdate(r2, await relevantKnowledge(root, [url]))
+    assert.match(r2.knowledgeHint, /经验库在本次运行期间有更新.*story-view/)
+    assert.match(r2.knowledgeHint, /先 web_knowledge 重读/)
+    // 提示过一次后不再重复
+    const r3 = {}
+    hintKnowledgeUpdate(r3, await relevantKnowledge(root, [url]))
+    assert.equal(r3.knowledgeHint, undefined, 'hint must fire once per change')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

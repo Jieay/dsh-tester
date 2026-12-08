@@ -292,6 +292,10 @@
             "type": "object"
           },
           "description": "项目里和被测 URL 相关的测试经验（.dsh-tester/knowledge/）。有就先读，别重复踩坑。"
+        },
+        "knowledgeHint": {
+          "type": "string",
+          "description": "相关经验文件在本次运行期间被更新时的提醒：并行角色可能已踩过你正在踩的坑，先重读。"
         }
       },
       "required": [
@@ -596,6 +600,10 @@
         "durationMs": {
           "type": "integer",
           "description": "本次 flow 的耗时（毫秒），含登录和截图。"
+        },
+        "knowledgeHint": {
+          "type": "string",
+          "description": "相关经验文件在本次运行期间被更新时的提醒：并行角色可能已踩过你正在踩的坑，先重读。"
         }
       },
       "required": [
@@ -765,6 +773,10 @@
             "type": "object"
           },
           "description": "项目里和被测 URL 相关的测试经验（.dsh-tester/knowledge/）。有就先读，别重复踩坑。"
+        },
+        "knowledgeHint": {
+          "type": "string",
+          "description": "相关经验文件在本次运行期间被更新时的提醒：并行角色可能已踩过你正在踩的坑，先重读。"
         }
       },
       "required": [
