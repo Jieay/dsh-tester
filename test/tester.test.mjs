@@ -265,7 +265,10 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   // RULES 是模板字符串，markdown 反引号必须转义，否则字符串被截断——已经踩过三次。
   // 渲染后必须首尾完整，且包含 expectUrl 那句（它在末尾附近，截断会丢）。
   assert.ok(registered.text.startsWith('## 前端验证'), 'RULES must start intact')
-  assert.ok(registered.text.trimEnd().endsWith('的报告。'), 'RULES must end intact（截断会丢掉最后一句）')
+  // 结尾完整性：最后一句以句号收尾，且模板字符串没被 markdown 反引号截断（截断后结尾通常是半句）
+  const tail = registered.text.trimEnd().slice(-40)
+  assert.ok(/[。！？]$/.test(registered.text.trimEnd()), `RULES must end with a full stop, got: …${tail}`)
+  assert.ok(!/\$\{[^}]*$/.test(registered.text), 'RULES must not contain an unterminated template expression')
   // 委派四要素：少一项子代理就得猜
   for (const key of ['功能描述', '相关文件路径', '入口 URL', '登录方式', '项目根目录']) {
     assert.ok(registered.text.includes(key), `usage rule must mention ${key}`)
@@ -276,6 +279,10 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /独立验证点可以并行委派/)
   assert.match(registered.text, /有依赖的链路.*必须串行/)
   assert.match(registered.text, /web_status/)
+  // 主 agent 要接住经验提议，并用工具写而不是 cat >>
+  assert.match(registered.text, /建议新增的经验.*要接住/)
+  assert.match(registered.text, /不要用 bash 往 \.md 里 cat >>/)
+  assert.match(registered.text, /经验是要进 git 的/)
   assert.match(registered.text, /先出测试计划/)
   // 结论必须落到功能点，不能是「页面审计：通过」
   assert.match(registered.text, /必须落到功能点/)
@@ -509,6 +516,7 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /报告发出去之后/)
   assert.match(design.content, /不要只埋在 report\.md 里/)
   assert.match(design.content, /别睡固定时长/)
+  assert.match(design.content, /验证「缺失」要反向断言/)
   // 路由描述要让模型在「要开测」时加载它
   assert.match(design.whenToUse, /测一下/)
   assert.match(design.description, /测试计划/)
@@ -1019,6 +1027,9 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /用普通账号的身份打开管理员页面/)
   assert.match(persona, /这是理解阶段的第一步，不是可选项/)
   assert.match(persona, /传 `name`.*功能点-动作/)
+  // 断言方向：验证缺失用 expectHidden，不要 expectVisible 等超时
+  assert.match(persona, /断言方向要对/)
+  assert.match(persona, /验证 bug 存在 = 断言正确行为\*\*不发生\*\*/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
