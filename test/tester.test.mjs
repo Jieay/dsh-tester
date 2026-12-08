@@ -1328,6 +1328,14 @@ test('knowledge proposals go through an inbox so the lead cannot lose them', asy
     // 正式经验里有了
     const read = await knowledgeTarget({ workingDirectory: proj, urls: ['http://x/?m=a'] })
     assert.ok(read.items[0].content.includes(first.title))
+    // 勾最后一条也不能误伤前面的条目：旧正则会跨块匹配，勾 high-1 却勾掉 high-2。
+    const second = after.items[0]
+    await knowledgeTarget({ workingDirectory: proj, mode: 'resolve', id: second.id, note: '不采纳：一次性环境信息' })
+    const rawInbox = await readFile(join(proj, '.dsh-tester', 'knowledge', 'inbox.md'), 'utf8')
+    assert.match(rawInbox, /### \[x\] userpicker 弹层关不掉/, 'the last proposal must be the one resolved')
+    assert.match(rawInbox, /### \[x\] dtable 冻结列分栏/, 'the first proposal stays resolved from the previous step')
+    assert.ok(!rawInbox.includes('### [ ] userpicker 弹层关不掉'), 'the resolved last proposal must not remain pending')
+    assert.equal((await knowledgeTarget({ workingDirectory: proj, mode: 'inbox' })).count, 0)
     // 勾不存在的 id 报错
     await assert.rejects(() => knowledgeTarget({ workingDirectory: proj, mode: 'resolve', id: 'nope' }), /没找到/)
   } finally {
