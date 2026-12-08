@@ -506,6 +506,9 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /前置状态.*是否依赖.*结果/)
   assert.match(design.content, /### 会话复用：登录只做一次/)
   assert.match(design.content, /切账号前必须/)
+  assert.match(design.content, /报告发出去之后/)
+  assert.match(design.content, /不要只埋在 report\.md 里/)
+  assert.match(design.content, /别睡固定时长/)
   // 路由描述要让模型在「要开测」时加载它
   assert.match(design.whenToUse, /测一下/)
   assert.match(design.description, /测试计划/)
@@ -991,6 +994,12 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /切账号前必须先跑一次 `closeSession: true`/)
   assert.match(persona, /web_status.*巡查/)
   assert.match(persona, /busy.*超过 5 分钟/)
+  // 经验：提议之后必须问，不能只埋在 report.md
+  assert.match(persona, /报告发出去之后，这件事没完/)
+  assert.match(persona, /紧接着用 `ask_user_question` 问用户/)
+  assert.match(persona, /不要只把经验埋在 report\.md 里/)
+  assert.match(persona, /用普通账号的身份打开管理员页面/)
+  assert.match(persona, /这是理解阶段的第一步，不是可选项/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
@@ -1099,6 +1108,24 @@ test('web_status reports which session is busy and for how long', async () => {
 test('flow report carries durationMs', async () => {
   const r = await runFlow({ url: `${fixture.baseUrl}/`, steps: [{ action: 'expectText', text: '订单列表' }], ...common() })
   assert.ok(Number.isInteger(r.durationMs) && r.durationMs >= 0, 'durationMs must be a non-negative integer')
+})
+
+test('keepSession refuses to run as a different account than setupSteps declares', async () => {
+  // 实测：切账号忘 closeSession，用 xiaoming 身份打开了管理员后台页。
+  // 夹具登录页把账号写进 #account（已登录后显示在 .user-name）。
+  const agent = { session: 'account-guard' }
+  try {
+    // 以 alice 登录
+    await runFlow({ url: `${fixture.baseUrl}/login`, setupSteps: [{ action: 'fill', target: '#user', value: 'alice' }, { action: 'click', target: 'role=button[name="登录"]' }], steps: [{ action: 'expectText', text: '已登录' }], keepSession: true, agent, ...common() })
+    // 下一条要切到 bob 却没 closeSession：必须拒绝
+    const r = await runFlow({ url: `${fixture.baseUrl}/`, setupSteps: [{ action: 'fill', target: '#user', value: 'bob' }], steps: [{ action: 'expectText', text: '订单列表' }], keepSession: true, agent, ...common() })
+    assert.equal(r.ok, false)
+    const all = JSON.stringify(r)
+    assert.match(all, /会话里登录的是「alice」，但本条 flow 要用「bob」/, 'must explain the mismatch')
+    assert.match(all, /closeSession: true/, 'must tell how to fix')
+  } finally {
+    await releaseSession(agent)
+  }
 })
 
 test('sessions are isolated per agent', async () => {

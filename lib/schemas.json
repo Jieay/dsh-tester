@@ -433,7 +433,7 @@
         },
         "keepSession": {
           "type": "boolean",
-          "description": "复用本会话的浏览器会话：登录态（cookie）保留，后续 flow 自动跳过 setupSteps 里的登录。同一账号连续跑多条用例时开；切账号前先跑一次 closeSession: true。默认 false（每次新建）。"
+          "description": "复用本会话的浏览器会话：登录态（cookie）保留，后续 flow 自动跳过 setupSteps 里的登录。同一账号连续跑多条用例时开。**切账号前必须先跑一次 closeSession: true**，否则会用上一个账号的身份访问（实测用普通账号打开了管理员后台页）。工具会在账号不一致时拒绝执行。"
         },
         "closeSession": {
           "type": "boolean",

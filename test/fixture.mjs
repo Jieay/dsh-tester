@@ -35,7 +35,14 @@ const ROUTES = {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`
       <div id="app"><h1>订单列表</h1><ul><li>订单 A</li></ul></div>
+      <!-- 和真实后台一致：右上角显示当前登录账号，工具靠它判断「现在是谁」。账号存在 cookie 里，
+           和 keepSession 复用的东西是同一个：登录态 = cookie。 -->
+      <span class="user-name"></span>
       <script>
+        {
+          const m = document.cookie.match(/(?:^|;\s*)fixture_user=([^;]*)/)
+          document.querySelector('.user-name').textContent = m ? decodeURIComponent(m[1]) : ''
+        }
         fetch('/api/ok').then((r) => r.json()).then((d) => {
           document.getElementById('app').dataset.ok = String(d.ok)
         })
@@ -98,7 +105,7 @@ const ROUTES = {
     response.end(html(`
       <div id="app">
         <h1>登录</h1>
-        <form onsubmit="event.preventDefault();document.getElementById('done').textContent='已登录'">
+        <form onsubmit="event.preventDefault();document.cookie='fixture_user='+encodeURIComponent(document.getElementById('user').value)+';path=/';document.getElementById('done').textContent='已登录'">
           <input id="user" placeholder="账号">
           <input id="pass" type="password" placeholder="密码">
           <button type="submit">登录</button>
