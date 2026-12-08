@@ -1302,7 +1302,8 @@ test('knowledge proposals go through an inbox so the lead cannot lose them', asy
   try {
     // 两个测试角色各自登记
     for (const [who, title, level] of [['tester-g1', 'userpicker 弹层关不掉', undefined], ['tester-g3', 'dtable 冻结列分栏', 'high']]) {
-      const r = await knowledgeTarget({ workingDirectory: proj, mode: 'propose', who, entry: { url: 'http://x/?m=a', title, why: '原语不行', code: '// x', verifiedAt: '22.5.723', source: 'flow-1', level } })
+      // level 是工具顶层参数，不塞进 entry：真实 DSH 调用就是这样。
+      const r = await knowledgeTarget({ workingDirectory: proj, mode: 'propose', who, level, entry: { url: 'http://x/?m=a', title, why: '原语不行', code: '// x', verifiedAt: '22.5.723', source: 'flow-1' } })
       assert.equal(r.ok, true); assert.match(r.message, /待确认清单/)
     }
     // 缺字段拒绝
