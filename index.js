@@ -347,11 +347,12 @@ export function apply(ctx, config) {
         urls: absoluteUrls,
         setupSteps,
         projectDir: args.projectDir,
+        name: args.name,
         channel: args.channel ?? settings.channel,
         headless: args.headless ?? settings.headless,
         settleMs: args.settleMs ?? settings.settleMs,
         timeoutMs: args.timeoutMs,
-        artifactsDir: artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
+        artifactsDir: args.artifactsDir ?? artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })
     },
@@ -378,6 +379,7 @@ export function apply(ctx, config) {
         steps: args.steps,
         setupSteps: args.setupSteps,
         projectDir: args.projectDir,
+        name: args.name,
         keepSession: args.keepSession,
         closeSession: args.closeSession,
         agent: exec.agent,
@@ -386,7 +388,7 @@ export function apply(ctx, config) {
         settleMs: args.settleMs ?? settings.settleMs,
         timeoutMs: args.timeoutMs,
         stopOnFailure: args.stopOnFailure,
-        artifactsDir: artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
+        artifactsDir: args.artifactsDir ?? artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })
       // 失败计数在返回前记录：无论 runFlow 正常返回还是抛错，都算一次结果。
@@ -415,6 +417,7 @@ export function apply(ctx, config) {
       return queryTarget({
         url: resolved,
         projectDir: args.projectDir,
+        name: args.name,
         selector: args.selector,
         text: args.text,
         limit: args.limit,
@@ -424,7 +427,7 @@ export function apply(ctx, config) {
         headless: args.headless ?? settings.headless,
         settleMs: args.settleMs ?? settings.settleMs,
         timeoutMs: args.timeoutMs,
-        artifactsDir: artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
+        artifactsDir: args.artifactsDir ?? artifactDir(settings.artifactsDir, args.projectDir ?? workingDirectoryOf(ctx, exec.agent)),
         signal: exec.signal,
       })
     },

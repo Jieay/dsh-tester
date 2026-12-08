@@ -118,6 +118,10 @@
         "name": {
           "type": "string",
           "description": "这条用例的名字，会进产物目录名（如 `提测-选构建`、`登录-小海`），让人一眼找到截图。建议「功能点-动作」。不传只有时间戳，找起来要逐个打开 report。"
+        },
+        "artifactsDir": {
+          "type": "string",
+          "description": "产物目录。不传则用项目根下的 .dsh-tester/test-reports/（projectDir 优先）。一般不用传。"
         }
       },
       "required": [
@@ -446,6 +450,10 @@
         "name": {
           "type": "string",
           "description": "这条用例的名字，会进产物目录名（如 `提测-选构建`、`登录-小海`），让人一眼找到截图。建议「功能点-动作」。不传只有时间戳，找起来要逐个打开 report。"
+        },
+        "artifactsDir": {
+          "type": "string",
+          "description": "产物目录。不传则用项目根下的 .dsh-tester/test-reports/（projectDir 优先）。一般不用传。"
         }
       },
       "required": [
@@ -660,7 +668,7 @@
         },
         "artifactsDir": {
           "type": "string",
-          "description": "证据目录，默认 .dsh-tester/test-reports。"
+          "description": "产物目录。不传则用项目根下的 .dsh-tester/test-reports/（projectDir 优先）。一般不用传。"
         },
         "afterSteps": {
           "type": "array",

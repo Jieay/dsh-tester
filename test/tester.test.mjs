@@ -877,6 +877,24 @@ test('every tool output declares the knowledge field in its schema', async () =>
   }
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
   assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
+  // 通用检查：schema 声明的每个参数，index.js 必须透传给底层函数。
+  // 实测第 4 次犯同一类错（projectDir / keepSession / script / name）：底层加了字段，入口没传，
+  // 单测直接调库发现不了，只有真实任务跑出来才知道。读 index.js 源码静态检查。
+  const indexSrc = await readFile(new URL('../index.js', import.meta.url), 'utf8')
+  for (const [tool, fn] of [['web_flow', 'runFlow'], ['web_audit', 'auditPages'], ['web_query', 'queryTarget']]) {
+    const declared = Object.keys(schemas[tool].parameters.properties)
+    // 调用形态有两种：`return runFlow({` 和 `const report = await runFlow({`
+    const callStart = indexSrc.search(new RegExp(`(return|await) ${fn}\\(`))
+    assert.ok(callStart > 0, `${fn} call not found in index.js`)
+    // 看整个 execute 函数体：有的参数在入口就被消费了（如 baseUrl 用来解析相对 URL），
+    // 不需要原样传给底层——「被用到」就算透传。
+    const fnStart = indexSrc.lastIndexOf('execute:', callStart)
+    const callEnd = indexSrc.indexOf('\n      })', callStart)
+    const body = indexSrc.slice(fnStart, callEnd)
+    for (const param of declared) {
+      assert.ok(body.includes(`args.${param}`), `${tool}: schema declares "${param}" but index.js never reads it`)
+    }
+  }
   // 通用检查：runStep 往 record 上挂的字段，输出 schema 必须全部声明，否则 DSH 拒收回传。
   // 实测 script 字段（0.8.0 加的）一个多月没人发现，直到真实任务用了 script 才暴露。
   const flowSrc = await readFile(new URL('../lib/flow.js', import.meta.url), 'utf8')
