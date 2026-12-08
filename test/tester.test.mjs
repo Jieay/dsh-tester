@@ -874,6 +874,14 @@ test('every tool output declares the knowledge field in its schema', async () =>
   }
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
   assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
+  // 通用检查：runStep 往 record 上挂的字段，输出 schema 必须全部声明，否则 DSH 拒收回传。
+  // 实测 script 字段（0.8.0 加的）一个多月没人发现，直到真实任务用了 script 才暴露。
+  const flowSrc = await readFile(new URL('../lib/flow.js', import.meta.url), 'utf8')
+  const assigned = new Set([...flowSrc.matchAll(/\brecord\.(\w+)\s*=/g)].map((m) => m[1]))
+  const declared = schemas.web_flow.outputSchema.properties.steps.items.properties
+  for (const field of assigned) {
+    assert.ok(declared[field], `runStep sets record.${field} but outputSchema.steps does not declare it`)
+  }
   assert.ok(schemas.web_status, 'web_status tool must exist')
 })
 

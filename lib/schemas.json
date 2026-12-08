@@ -492,6 +492,27 @@
               "screenshot": {
                 "type": "string",
                 "description": "这一步执行后的截图路径（存在时）。"
+              },
+              "script": {
+                "type": "object",
+                "description": "script 动作的元数据：经验名、为什么原语不行、脚本源码。",
+                "additionalProperties": false,
+                "properties": {
+                  "saveAs": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "saveAs",
+                  "reason",
+                  "code"
+                ]
               }
             },
             "required": [
