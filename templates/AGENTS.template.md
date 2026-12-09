@@ -33,7 +33,7 @@
 
 ### 产物与经验
 
-- **产物**：`.dsh-tester/test-reports/<日期>_<时间>_<类型>/`，截图、JSON、report.md。**不提交**（`.gitignore` 写 `.dsh-tester/test-reports/`）。
+- **产物**：**被测项目根**的 `.dsh-tester/test-reports/<日期>_<时间>_<类型>/`，截图、JSON、report.md；汇总报告也放这里，不放工作目录。**不提交**（`.gitignore` 写 `.dsh-tester/test-reports/`）。
 - **经验**：`.dsh-tester/knowledge/<路由slug>.md`，记录这个项目踩过的坑和可复用的 script。**要提交**，它是项目资产。测试前先读，报告后经确认再写。
 
 ---

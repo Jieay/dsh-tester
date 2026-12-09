@@ -1385,6 +1385,21 @@ test('parallel knowledge proposals cannot corrupt or overwrite the shared inbox'
   }
 })
 
+test('docs describe projectDir-first artifacts and the mode-one lead role consistently', async () => {
+  const read = (p) => readFile(new URL(p, import.meta.url), 'utf8')
+  const [readme, detail, security, template, verify] = await Promise.all([
+    read('../README.md'), read('../docs/DETAIL.md'), read('../SECURITY.md'),
+    read('../templates/AGENTS.template.md'), read('../skills/frontend-verify-rules.md'),
+  ])
+  for (const [name, text] of [['README', readme], ['DETAIL', detail], ['SECURITY', security], ['AGENTS template', template], ['verify skill', verify]]) {
+    assert.match(text, /项目根|projectDir/, `${name} must describe the project-root rule`)
+  }
+  assert.match(readme, /直接选择测试工程师时，它是测试负责人/)
+  assert.ok(!readme.includes('证据根目录，相对会话工作目录；每次运行'), 'README must not keep the old cwd-first wording')
+  assert.ok(!detail.includes('证据根目录，相对会话工作目录'), 'DETAIL must not keep the old cwd-first wording')
+  assert.match(security, /keepSession/)
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

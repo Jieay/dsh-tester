@@ -166,7 +166,7 @@ load 状态，但正文在 iframe 里还要加载，固定等 350ms 截出来的
 
 | 配置 | 默认 | 含义 |
 | --- | --- | --- |
-| `artifactsDir` | `.dsh-tester/test-reports` | 证据根目录，相对会话工作目录；每次运行在其下建时间戳子目录 |
+| `artifactsDir` | `.dsh-tester/test-reports` | 证据根目录，默认相对 **`projectDir`（被测项目根）**，未传时才用会话工作目录；显式绝对路径优先。汇总报告也放项目根，不放工作目录 |
 | `channel` | 自动 | 优先使用的浏览器通道：`chrome`、`chrome-beta`、`msedge`、`chromium` |
 | `headless` | `true` | 无头运行；设为 `false` 可以看它真的在点页面 |
 | `settleMs` | `1200` | 每次导航后等待客户端渲染的静默期 |
