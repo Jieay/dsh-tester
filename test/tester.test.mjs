@@ -510,6 +510,8 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   // 两种使用模式都要讲
   assert.match(design.content, /模式一/)
   assert.match(design.content, /模式二/)
+  assert.match(design.content, /模式一：用户直接对话[\s\S]*你是\*\*测试负责人\*\*/)
+  assert.match(design.content, /模式二：被主 agent 或测试负责人委派[\s\S]*不要再向下委派/)
   // 逃生通道和经验机制
   assert.match(design.content, /### 原语搞不定时/)
   assert.match(design.content, /先试原语/)
@@ -1056,6 +1058,13 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   // 经验走 inbox，不靠记忆
   assert.match(persona, /报告发出去之前[\s\S]{0,80}mode: "propose"` 登记到待确认清单\*\*/)
   assert.match(persona, /漏了 3 条/)
+  // 模式一改为测试负责人：编排和收尾，执行交给子代理
+  assert.match(persona, /模式一你是测试负责人/)
+  assert.match(persona, /模式一（用户直接对话）不要亲自跑完整测试/)
+  assert.match(persona, /模式二你是执行者/)
+  assert.match(persona, /不要再向下委派/)
+  assert.match(persona, /不能只给文件路径/)
+  assert.match(persona, /汇总报告和所有产物都放被测项目根/)
 })
 
 test('keepSession reuses one browser context across flows', async () => {
