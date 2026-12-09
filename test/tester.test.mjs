@@ -280,6 +280,7 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /独立验证点可以并行委派/)
   assert.match(registered.text, /有依赖的链路.*必须串行/)
   assert.match(registered.text, /分组按预估耗时均衡/)
+  assert.match(registered.text, /写出每组预估分钟数/)
   assert.match(registered.text, /任务收尾时必做.*mode: "inbox"/)
   assert.match(registered.text, /不要凭记忆写/)
   assert.match(registered.text, /mode: "write"\` 写入，再 \`mode: "resolve"\` 勾掉/)
@@ -525,6 +526,7 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /不要只埋在 report\.md 里/)
   assert.match(design.content, /别睡固定时长/)
   assert.match(design.content, /验证「缺失」要反向断言/)
+  assert.match(design.content, /### 断言设计前，按动作再查经验/)
   assert.match(design.content, /### 最后一条消息必须是完整报告/)
   assert.match(design.content, /\*\*怎么分组\*\*.*总时长 = 最慢的那组/)
   assert.match(design.content, /mode: "propose"`?\s*\*\*登记到待确认清单/)
@@ -1048,6 +1050,8 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   // 报告是流程最后一步，不是可选收尾
   assert.match(persona, /报告是流程的最后一步，不是可选的收尾/)
   assert.match(persona, /你的最后一条消息必须是完整报告/)
+  assert.match(persona, /写断言前按动作再查一次经验/)
+  assert.match(persona, /经验读了但没用上/)
   assert.match(persona, /分组要均衡.*总时长 = 最慢那组/)
   // 经验走 inbox，不靠记忆
   assert.match(persona, /报告发出去之前[\s\S]{0,80}mode: "propose"` 登记到待确认清单\*\*/)
@@ -1336,6 +1340,11 @@ test('knowledge proposals go through an inbox so the lead cannot lose them', asy
     assert.match(rawInbox, /### \[x\] dtable 冻结列分栏/, 'the first proposal stays resolved from the previous step')
     assert.ok(!rawInbox.includes('### [ ] userpicker 弹层关不掉'), 'the resolved last proposal must not remain pending')
     assert.equal((await knowledgeTarget({ workingDirectory: proj, mode: 'inbox' })).count, 0)
+    // 重复 resolve 同一 id 幂等：主 agent 分批处理时可能重复勾，不能再报错
+    await knowledgeTarget({ workingDirectory: proj, mode: 'resolve', id: second.id, note: '重复处理，不应覆盖原备注' })
+    const afterRepeat = await readFile(join(proj, '.dsh-tester', 'knowledge', 'inbox.md'), 'utf8')
+    assert.equal((afterRepeat.match(/不采纳：一次性环境信息/g) ?? []).length, 1)
+    assert.ok(!afterRepeat.includes('重复处理，不应覆盖原备注'))
     // 勾不存在的 id 报错
     await assert.rejects(() => knowledgeTarget({ workingDirectory: proj, mode: 'resolve', id: 'nope' }), /没找到/)
   } finally {
