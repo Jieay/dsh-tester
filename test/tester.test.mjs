@@ -1400,6 +1400,38 @@ test('docs describe projectDir-first artifacts and the mode-one lead role consis
   assert.match(security, /keepSession/)
 })
 
+test('adopted knowledge keeps its level and reads high-reuse lessons first', async () => {
+  const { knowledgeTarget } = await import('../lib/run.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-level-read-'))
+  try {
+    const url = 'http://x/orders/1'
+    for (const [title, level] of [['普通经验', 'normal'], ['高复用经验', 'high']]) {
+      await knowledgeTarget({ workingDirectory: proj, mode: 'write', level, entry: { url, title, why: 'w', code: 'c', verifiedAt: 'v', source: 's' } })
+    }
+    const read = await knowledgeTarget({ workingDirectory: proj, urls: [url] })
+    const content = read.items[0].content
+    assert.ok(content.indexOf('## 高复用经验') < content.indexOf('## 普通经验'), 'high must be presented first')
+    // 展示排序不改文件写入顺序，避免每次读取都重写项目文件
+    const raw = await readFile(join(proj, '.dsh-tester', 'knowledge', 'orders.md'), 'utf8')
+    assert.ok(raw.indexOf('## 普通经验') < raw.indexOf('## 高复用经验'))
+    assert.match(raw, /\*\*复用级别\*\*：高复用/)
+  } finally {
+    await rm(proj, { recursive: true, force: true })
+  }
+})
+
+test('knowledge fallback never returns the processing inbox as a lesson', async () => {
+  const { proposeKnowledge, relevantKnowledge } = await import('../lib/knowledge.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-inbox-filter-'))
+  try {
+    await proposeKnowledge(proj, { title: '待确认条目', why: 'w', code: 'c', verifiedAt: 'v', source: 's' })
+    const found = await relevantKnowledge(proj, ['http://x/no-such-page'])
+    assert.ok(found.every((f) => f.slug !== 'inbox'), 'inbox is a work queue, not a lesson')
+  } finally {
+    await rm(proj, { recursive: true, force: true })
+  }
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',

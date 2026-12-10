@@ -850,7 +850,7 @@
             "high",
             "normal"
           ],
-          "description": "propose：复用级别。high = 下次测同一对象大概率还会遇到，或不看会重复踩 ≥1 分钟；其余 normal。默认 normal。inbox 会把 high 排在前面。"
+          "description": "propose/write：复用级别。high = 下次测同一对象大概率还会遇到，或不看会重复踩 ≥1 分钟；其余 normal。propose 默认 normal；write 时必须沿用 inbox 里的级别。正式经验读取时 high 排前。"
         }
       }
     },

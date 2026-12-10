@@ -68,6 +68,7 @@ const RULES = `## 前端验证
 - **任务收尾时必做：\`web_knowledge\` \`mode: "inbox"\`（传 \`projectDir\`）看待确认的经验提议**，逐条处理：
   清单里 \`high\` 排在前面——先处理「下次还会踩」的，普通条目按顺序跟上。
   **采纳的必须 \`mode: "write"\` 写入，再 \`mode: "resolve"\` 勾掉**；不采纳的 resolve 并写明原因。
+  write 时保留 inbox 里的 \`level\`，不要把 high 写成普通；正式经验读取会按 high 排前。
   **不要用 bash 往 .md 里 cat >>**：工具保证三段格式（为什么原语不行 / 怎么做 / 验证于），手拼会丢。
   **不要删除或清空 inbox.md**：保留 \`[x]\` 处理记录，便于复查采纳/拒绝理由；它不是正式经验，应留在 gitignore。
   只看不写、只 resolve 不 write、删 inbox，都不算处理完成。
