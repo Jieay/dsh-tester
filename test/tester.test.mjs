@@ -1432,6 +1432,37 @@ test('knowledge fallback never returns the processing inbox as a lesson', async 
   }
 })
 
+test('revising the same knowledge topic updates instead of appending a duplicate', async () => {
+  const { knowledgeTarget } = await import('../lib/run.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-revise-'))
+  try {
+    const url = 'http://x/story/1'
+    const base = { url, title: 'picker 取值', why: '旧原因', code: 'old()', verifiedAt: '22.5.723', source: 'old-flow' }
+    await knowledgeTarget({ workingDirectory: proj, mode: 'write', entry: base })
+    await knowledgeTarget({ workingDirectory: proj, mode: 'write', entry: { ...base, why: '新原因', code: 'new()', verifiedAt: '22.5.730', source: 'new-flow' } })
+    const raw = await readFile(join(proj, '.dsh-tester', 'knowledge', 'story.md'), 'utf8')
+    assert.equal((raw.match(/^## picker 取值$/gm) ?? []).length, 1, 'same topic must not be duplicated')
+    assert.ok(raw.includes('new()') && raw.includes('22.5.730') && !raw.includes('old()'))
+    // 改标题时明确指定被替代的旧标题
+    await knowledgeTarget({ workingDirectory: proj, mode: 'write', entry: { ...base, title: 'picker 取值新写法', replaceTitle: 'picker 取值', code: 'latest()' } })
+    const renamed = await readFile(join(proj, '.dsh-tester', 'knowledge', 'story.md'), 'utf8')
+    assert.equal((renamed.match(/^## /gm) ?? []).length, 1)
+    assert.ok(renamed.includes('picker 取值新写法') && renamed.includes('latest()'))
+  } finally {
+    await rm(proj, { recursive: true, force: true })
+  }
+})
+
+test('reading with currentVersion marks stale verification without declaring failure', async () => {
+  const { prioritizeKnowledge } = await import('../lib/knowledge.js')
+  const text = '# story\n\n## 旧经验\n\n**验证于**：22.5.723 / 2026-12-08\n'
+  const out = prioritizeKnowledge(text, '22.5.730')
+  assert.match(out, /未复验（不等于失效）/)
+  assert.ok(out.includes('## 旧经验'), 'annotation must not remove the lesson')
+  assert.equal(prioritizeKnowledge(text, '22.5.723'), text, 'same version must not be marked stale')
+  assert.equal(prioritizeKnowledge('没有经验小节', '22.5.730'), '没有经验小节')
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',
