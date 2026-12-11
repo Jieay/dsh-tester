@@ -1,6 +1,6 @@
 {
   "name": "@jieay/dsh-tester",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "description": "给 DeepSeek Harness 用的测试工程师角色：预设角色 + 可委派的测试子代理 + 真实浏览器页面/旅程审计工具，专抓接口测试发现不了的前端故障。",
   "keywords": [
     "deepseek-harness",

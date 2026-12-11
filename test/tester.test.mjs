@@ -1388,10 +1388,14 @@ test('parallel knowledge proposals cannot corrupt or overwrite the shared inbox'
 
 test('docs describe projectDir-first artifacts and the mode-one lead role consistently', async () => {
   const read = (p) => readFile(new URL(p, import.meta.url), 'utf8')
-  const [readme, detail, security, template, verify] = await Promise.all([
+  const [readme, detail, security, template, verify, agents, contributing] = await Promise.all([
     read('../README.md'), read('../docs/DETAIL.md'), read('../SECURITY.md'),
     read('../templates/AGENTS.template.md'), read('../skills/frontend-verify-rules.md'),
+    read('../AGENTS.md'), read('../CONTRIBUTING.md'),
   ])
+  assert.match(agents, /插件有更新，必须同步相关文档/)
+  assert.match(agents, /文档更新与功能改动放在\*\*同一次提交\*\*/)
+  assert.match(contributing, /文档同步是硬要求/)
   for (const [name, text] of [['README', readme], ['DETAIL', detail], ['SECURITY', security], ['AGENTS template', template], ['verify skill', verify]]) {
     assert.match(text, /项目根|projectDir/, `${name} must describe the project-root rule`)
   }
