@@ -111,6 +111,11 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 
 测试工程师角色下的 Agent 可以直接调用 `web_audit` / `web_flow`。
 
+### 交互验收口径
+
+测试计划对交互控件写清「操作 → 界面反馈 → 业务结果」；替换旧控件先记录触发基线。
+筛选/保存/删除必须断业务结果，触发语义未定义时标未验证，不默认通过。
+
 ### 经验检索与修订
 
 `web_knowledge` 的经验根是 `projectDir/.dsh-tester/knowledge/`。`read` 按 URL/slug 读取；
