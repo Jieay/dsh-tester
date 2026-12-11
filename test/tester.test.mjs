@@ -900,7 +900,8 @@ test('every tool output declares the knowledge field in its schema', async () =>
     assert.ok(schemas[tool].parameters.properties.projectDir, `${tool} must accept projectDir`)
   }
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
-  assert.deepEqual(schemas.web_knowledge.parameters.properties.mode.enum, ['read', 'write', 'propose', 'inbox', 'resolve'])
+  assert.deepEqual(schemas.web_knowledge.parameters.properties.mode.enum, ['read', 'search', 'write', 'propose', 'inbox', 'resolve'])
+  assert.ok(schemas.web_knowledge.parameters.properties.query, 'web_knowledge must accept a search query')
   assert.deepEqual(schemas.web_knowledge.parameters.properties.level.enum, ['high', 'normal'])
   assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
   for (const tool of ['web_flow', 'web_audit', 'web_query']) assert.ok(schemas[tool].outputSchema.properties.knowledgeHint, `${tool} must declare knowledgeHint`)
@@ -1461,6 +1462,31 @@ test('reading with currentVersion marks stale verification without declaring fai
   assert.ok(out.includes('## 旧经验'), 'annotation must not remove the lesson')
   assert.equal(prioritizeKnowledge(text, '22.5.723'), text, 'same version must not be marked stale')
   assert.equal(prioritizeKnowledge('没有经验小节', '22.5.730'), '没有经验小节')
+})
+
+test('knowledge search finds lessons across files by symptom and excludes inbox', async () => {
+  const { knowledgeTarget } = await import('../lib/run.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-search-'))
+  try {
+    await knowledgeTarget({ workingDirectory: proj, mode: 'write', level: 'high', entry: {
+      url: 'http://x/story/1', title: '编辑被拦是原生 alert', why: 'expectText 读不到原生弹窗', code: "page.on('dialog')", verifiedAt: '22.5.723', source: 's1' } })
+    await knowledgeTarget({ workingDirectory: proj, mode: 'write', entry: {
+      url: 'http://x/orders/1', title: '订单 picker', why: '选项在弹层', code: "click('.picker')", verifiedAt: '22.5.730', source: 's2' } })
+    // inbox 里也有同关键词，但不能被当成正式经验返回
+    await knowledgeTarget({ workingDirectory: proj, mode: 'propose', entry: { title: '待确认 alert', why: '原生 alert 待确认', code: 'x', verifiedAt: 'v', source: 's' } })
+    const result = await knowledgeTarget({ workingDirectory: proj, mode: 'search', query: '原生 alert', currentVersion: '22.5.730' })
+    assert.equal(result.count, 1)
+    assert.equal(result.items[0].slug, 'story')
+    assert.equal(result.items[0].level, 'high')
+    assert.match(result.items[0].content, /未复验（不等于失效）/)
+    assert.ok(!result.items.some((i) => i.slug === 'inbox'))
+    // 空白分词需同时命中；查不到返回 0，缺 query 报错
+    assert.equal((await knowledgeTarget({ workingDirectory: proj, mode: 'search', query: 'picker 弹层' })).items[0].slug, 'orders')
+    assert.equal((await knowledgeTarget({ workingDirectory: proj, mode: 'search', query: '不存在的关键词' })).count, 0)
+    await assert.rejects(() => knowledgeTarget({ workingDirectory: proj, mode: 'search' }), /search 需要 query/)
+  } finally {
+    await rm(proj, { recursive: true, force: true })
+  }
 })
 
 test('looksLikeLoginUrl recognises login entry points', () => {

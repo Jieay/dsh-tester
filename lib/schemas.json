@@ -798,7 +798,7 @@
     }
   },
   "web_knowledge": {
-    "description": "读或写**本项目**的测试经验（.dsh-tester/knowledge/）。**测试角色**：报告末尾的经验提议用 `mode: \"propose\"` 登记到待确认清单（不要只写在报告里——实测 7 个角色的提议主 agent 最后漏了 3 条）。**主 agent / 用户**：任务收尾时 `mode: \"inbox\"` 看清单，逐条决定；采纳的 `mode: \"write\"` 写入再 `mode: \"resolve\"` 勾掉。测试前先 `mode: \"read\"` 查经验：同一个被测对象之前踩过的坑、原语搞不定时怎么写 script，都在这里。",
+    "description": "读、检索或写**本项目**的测试经验（.dsh-tester/knowledge/）。`search`：按控件名/症状/报错关键词跨正式经验文件检索具体条目，返回 slug、级别、验证版本和写法；`read`：按 URL/slug 读经验。测试角色提议用 `propose` 登记；主 agent 收尾用 `inbox` → `write`（保留 level、同主题更新）→ `resolve`。",
     "parameters": {
       "type": "object",
       "properties": {
@@ -806,12 +806,13 @@
           "type": "string",
           "enum": [
             "read",
+            "search",
             "write",
             "propose",
             "inbox",
             "resolve"
           ],
-          "description": "read 查经验（默认）；propose 测试角色登记提议；inbox 看待确认清单；write 写入正式经验（需确认）；resolve 勾掉一条提议。"
+          "description": "read 查经验（默认）；search 跨文件关键词检索；propose 测试角色登记提议；inbox 看待确认清单；write 写入正式经验（需确认）；resolve 勾掉提议。"
         },
         "urls": {
           "type": "array",
@@ -855,6 +856,14 @@
         "currentVersion": {
           "type": "string",
           "description": "read：当前被测系统版本（如 22.5.730）。只把验证版本较旧的条目标为「未在当前版本复验」，不自动判失效。"
+        },
+        "query": {
+          "type": "string",
+          "description": "search：关键词，空白分隔的多个词需同时命中。可搜控件名、症状、报错原文。"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "search：最多返回多少条，默认 10，上限 20。"
         }
       }
     },
