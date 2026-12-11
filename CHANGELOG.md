@@ -5,6 +5,24 @@
 
 ## [未发布]
 
+## [0.17.0] - 2026-12-11
+
+### 修复视觉假阳性：真实浏览器点击不等于用户看得到
+
+R8c 证据显示：截图始终没有浮层，但后续 `.sp-pop .it` 点击成功、按钮文案和列表条数变化。
+最终根因是 `.sp-quickbar{overflow:hidden}` 完全裁掉浮层。截图是真实动作后的，判读却忽略了矛盾。
+
+新增 `expectOnScreen`：
+- Playwright visible 之上，检查视口实际交集、祖先 overflow 裁剪、opacity=0 和 elementFromPoint 遮挡；
+- 失败返回裁剪祖先、几何或覆盖目标；支持跨 frame locator；
+- 下拉/弹层/模态框必须 expectOnScreen + 截图实际可见；DOM 开但截图无目标禁止报通过。
+- click/dblclick 明细标注 `via Playwright locator`，与 script/坐标点击区分。
+
+回归夹具：expectVisible 对裁剪浮层假通过，expectOnScreen 正确失败；覆盖层亦失败；
+正常浮层真实点击后通过并留图。README/DETAIL/人设/技能/模板同步。
+
+测试 78 → 80。
+
 ## [0.16.1] - 2026-12-11
 
 ### 修复验收口径：真实点击不等于业务结果正确

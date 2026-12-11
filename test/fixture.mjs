@@ -63,6 +63,28 @@ const ROUTES = {
         <input name="keyword" placeholder="搜索">
       </div>`))
   },
+  '/visual-clipped': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`<style>
+      .bar{position:relative;height:40px;overflow:hidden;background:#eee}
+      .pop{position:absolute;top:100%;left:0;width:180px;height:80px;background:white}
+    </style><div class="bar"><button>优先级</button><div class="pop"><button class="it">紧急</button></div></div>`))
+  },
+  '/visual-covered': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`<style>
+      .pop{position:absolute;top:80px;left:40px;width:180px;height:80px;background:white}
+      .cover{position:fixed;inset:0;z-index:10;background:transparent}
+    </style><div class="pop"><button class="it">被遮住的选项</button></div><div class="cover"></div>`))
+  },
+  '/visual-ok': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html(`<style>
+      .bar{position:relative;height:40px;overflow:visible;background:#eee}
+      .pop{position:absolute;top:100%;left:0;width:180px;height:80px;background:white;border:1px solid}
+    </style><div class="bar"><button id="open" onclick="document.querySelector('.pop').hidden=false">优先级</button>
+      <div class="pop" hidden><button class="it">紧急</button></div></div>`))
+  },
   '/broken': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`<div id="app"></div><script>undefinedFunction()</script>`))

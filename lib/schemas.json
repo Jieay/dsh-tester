@@ -37,6 +37,7 @@
                   "wait",
                   "waitFor",
                   "expectVisible",
+                  "expectOnScreen",
                   "expectHidden",
                   "expectText",
                   "expectValue",
@@ -309,7 +310,7 @@
     }
   },
   "web_flow": {
-    "description": "在真实 Chromium 浏览器里执行一条声明的用户旅程——打开、点击、填表、提交——并报告是哪一步断的。每一步是一个动作或一条断言，结果里包含页面 console 报错、失败请求、HTTP ≥ 400 响应、截图，以及白屏判定。 断言类动作：expectVisible / expectHidden / expectDisabled / expectEnabled / expectText / expectUrl / expectValue / expectNoErrors（可用 allow 声明预期内的错误模式，如 [\"404\"]）。**script**：原语搞不定时的逃生通道（picker 弹层、canvas、拖拽），写一段 Playwright，必须填 reason 说明为什么原语不行；只能在原语至少失败一次后使用。 **会话复用**：同一账号连续测多条用例时传 `keepSession: true`，登录只做一次，后续 flow 自动跳过 setupSteps。切账号前必须 `closeSession: true`，否则 cookie 会串。",
+    "description": "在真实 Chromium 浏览器里执行一条声明的用户旅程——打开、点击、填表、提交——并报告是哪一步断的。每一步是一个动作或一条断言，结果里包含页面 console 报错、失败请求、HTTP ≥ 400 响应、截图，以及白屏判定。 断言类动作：expectVisible / expectOnScreen（视口交集+祖先裁剪+遮挡命中，适合弹层/模态框）/ expectHidden / expectDisabled / expectEnabled / expectText / expectUrl / expectValue / expectNoErrors（可用 allow 声明预期内的错误模式，如 [\"404\"]）。**script**：原语搞不定时的逃生通道（picker 弹层、canvas、拖拽），写一段 Playwright，必须填 reason 说明为什么原语不行；只能在原语至少失败一次后使用。 **会话复用**：同一账号连续测多条用例时传 `keepSession: true`，登录只做一次，后续 flow 自动跳过 setupSteps。切账号前必须 `closeSession: true`，否则 cookie 会串。",
     "timeoutMs": 300000,
     "parameters": {
       "type": "object",
@@ -339,6 +340,7 @@
                   "wait",
                   "waitFor",
                   "expectVisible",
+                  "expectOnScreen",
                   "expectHidden",
                   "expectEnabled",
                   "expectDisabled",

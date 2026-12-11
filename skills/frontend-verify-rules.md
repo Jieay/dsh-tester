@@ -58,6 +58,7 @@
    - 只接受带截图路径 + 结论表格的报告，没有截图路径的「通过」不算验证过；
    - 白屏、未捕获异常、主文档 4xx/5xx、关键接口 5xx → 阻塞项，不能宣布完成；
    - console.error 但页面可用 → 风险项，逐条列出影响。
+   - 下拉/弹层/模态框要 `expectOnScreen` + 实际可见截图，不能只凭 DOM visible 判通过。
 5. **产物与经验**：
    - 产物放**被测项目根**的 `.dsh-tester/test-reports/`，汇总报告也放这里，不放工作目录；产物不提交，**经验 `.dsh-tester/knowledge/` 要提交**。
    - 写规则时顺手检查项目 `.gitignore`：应该是 `.dsh-tester/test-reports/`，
