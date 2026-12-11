@@ -5,6 +5,16 @@
 
 ## [未发布]
 
+## [0.15.1] - 2026-12-11
+
+### 文档收尾
+
+- README / DETAIL 补齐 `web_knowledge`：read/search、inbox 闭环、级别、同主题更新、currentVersion。
+- DETAIL 删除「整体 gitignore .dsh-tester」旧建议，明确只忽略 test-reports，knowledge 要提交。
+- 文档一致性测试同步覆盖。
+
+测试 77 → 77。high 不做阻断式硬约束，其余已知行为问题暂不继续扩改。
+
 ## [0.15.0] - 2026-12-11
 
 ### 新增：跨文件经验检索

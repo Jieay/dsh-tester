@@ -1396,6 +1396,10 @@ test('docs describe projectDir-first artifacts and the mode-one lead role consis
     assert.match(text, /项目根|projectDir/, `${name} must describe the project-root rule`)
   }
   assert.match(readme, /直接选择测试工程师时，它是测试负责人/)
+  assert.match(readme, /`search`：按控件名、症状或报错关键词/)
+  assert.match(detail, /web_knowledge/)
+  assert.match(detail, /currentVersion/)
+  assert.ok(!detail.includes('建议把它整体加入'), 'docs must not tell users to gitignore formal knowledge')
   assert.ok(!readme.includes('证据根目录，相对会话工作目录；每次运行'), 'README must not keep the old cwd-first wording')
   assert.ok(!detail.includes('证据根目录，相对会话工作目录'), 'DETAIL must not keep the old cwd-first wording')
   assert.match(security, /keepSession/)

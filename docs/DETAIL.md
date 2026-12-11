@@ -111,6 +111,16 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 
 测试工程师角色下的 Agent 可以直接调用 `web_audit` / `web_flow`。
 
+### 经验检索与修订
+
+`web_knowledge` 的经验根是 `projectDir/.dsh-tester/knowledge/`。`read` 按 URL/slug 读取；
+`search` 按控件名、症状或报错关键词跨正式经验文件检索，返回具体条目、级别和验证版本，
+即时扫描，不维护索引文件，也不检索 inbox。
+
+测试角色用 `propose` 登记；主 agent 用 `inbox` → `write` → `resolve` 处理。
+write 沿用 inbox 的 `level`；同一 slug + 同标题更新原条目，标题改过用 `replaceTitle`。
+读取可传 `currentVersion`，旧版本仅标「未在当前版本复验」，不自动判失效。
+
 ## 产物位置
 
 插件在项目根目录下只创建一个 `.dsh-tester/` 目录，按用途分类存放：
@@ -125,8 +135,8 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 ```
 
 每次运行一个独立文件夹，不会覆盖历史结果。`report.md` 里的截图使用相对路径，
-所以整个文件夹可以单独移动、归档或提交进工单，不会失效。`.dsh-tester/` 下后续还会放文档类报告，
-所以建议把它整体加入 `.gitignore`（本插件的 `.gitignore` 模板已默认包含）。截图文件名包含完整路由（含 query），
+所以整个文件夹可以单独移动、归档或提交进工单，不会失效。**只把 `.dsh-tester/test-reports/` 加入 gitignore**；
+`knowledge/` 是项目经验资产，需要提交，不能整体忽略 `.dsh-tester/`。截图文件名包含完整路由（含 query），
 同名路径的页面不会互相覆盖。
 每份报告末尾都会给出证据目录的绝对路径。
 

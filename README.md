@@ -149,6 +149,18 @@ load 状态，但正文在 iframe 里还要加载，固定等 350ms 截出来的
 在 VSCode、Typora 或代码托管页面上可以直接预览）。不打开 DSH 也能翻历史报告，
 需要归档时把某个文件夹整个提交或附到工单里即可。
 
+## 项目测试经验
+
+经验与截图分开放，都在**被测项目根**下：`knowledge/` 是项目资产、要提交；`test-reports/` 不入库。
+`web_knowledge` 支持：
+
+- `read`：按 URL / slug 读对应页面经验；`search`：按控件名、症状或报错关键词跨正式经验文件检索；
+- `propose`：测试角色登记待确认提议；主 agent 用 `inbox` 查看，确认后 `write` 再 `resolve`；
+- `level`：`high` 表示高复用，读取时排前；写入时沿用 inbox 级别；
+- 同一 slug + 同标题更新原条目，标题改过可传 `replaceTitle`；
+- `read` / `search` 可传 `currentVersion`，旧版本只标「未在当前版本复验」，不自动判失效；
+- `search` 即时扫描正式经验文件，不维护索引文件，也不把 inbox 当经验。
+
 ## 浏览器依赖
 
 唯一依赖是 `playwright-core`，所以安装这个插件**不会下载任何浏览器**。浏览器在调用时才确定，顺序是：
