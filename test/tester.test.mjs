@@ -284,6 +284,7 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /替换既有控件必须给旧交互基线/)
   assert.match(registered.text, /只验「弹层能开、按钮文案会变」不算筛选功能通过/)
   assert.match(registered.text, /expectOnScreen.*实际可见截图/)
+  assert.match(registered.text, /不得为解锁 script 故意制造失败/)
   assert.match(registered.text, /任务收尾时必做.*mode: "inbox"/)
   assert.match(registered.text, /不要凭记忆写/)
   assert.match(registered.text, /mode: "write"\` 写入，再 \`mode: "resolve"\` 勾掉/)
@@ -533,6 +534,7 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /验证「缺失」要反向断言/)
   assert.match(design.content, /### 交互控件必须三段验收/)
   assert.match(design.content, /### 弹层必须视觉可见，不只看 DOM/)
+  assert.match(design.content, /禁止故意写必失败断言解锁 script/)
   assert.match(design.content, /### 断言设计前，按动作再查经验/)
   assert.match(design.content, /### 最后一条消息必须是完整报告/)
   assert.match(design.content, /\*\*怎么分组\*\*.*总时长 = 最慢的那组/)
@@ -907,6 +909,7 @@ test('every tool output declares the knowledge field in its schema', async () =>
   assert.ok(schemas.web_knowledge.parameters.properties.projectDir)
   assert.deepEqual(schemas.web_knowledge.parameters.properties.mode.enum, ['read', 'search', 'write', 'propose', 'inbox', 'resolve'])
   assert.ok(schemas.web_knowledge.parameters.properties.query, 'web_knowledge must accept a search query')
+  assert.ok(schemas.web_flow.parameters.properties.steps.items.properties.recordPoint)
   assert.deepEqual(schemas.web_knowledge.parameters.properties.level.enum, ['high', 'normal'])
   assert.ok(schemas.web_flow.outputSchema.properties.durationMs, 'web_flow must declare durationMs')
   for (const tool of ['web_flow', 'web_audit', 'web_query']) assert.ok(schemas[tool].outputSchema.properties.knowledgeHint, `${tool} must declare knowledgeHint`)
@@ -1065,6 +1068,8 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /筛选\/保存\/删除类动作不能只验弹层和文案/)
   assert.match(persona, /下拉\/弹层\/模态框打开后必须 `expectOnScreen`/)
   assert.match(persona, /DOM 说已打开但截图看不到 = 失败/)
+  assert.match(persona, /不得故意写必失败断言来解锁 script/)
+  assert.match(persona, /recordPoint: true/)
   assert.match(persona, /分组要均衡.*总时长 = 最慢那组/)
   // 经验走 inbox，不靠记忆
   assert.match(persona, /报告发出去之前[\s\S]{0,80}mode: "propose"` 登记到待确认清单\*\*/)
@@ -1415,6 +1420,8 @@ test('docs describe projectDir-first artifacts and the mode-one lead role consis
   assert.match(readme, /expectOnScreen/)
   assert.match(detail, /elementFromPoint/)
   assert.match(template, /expectOnScreen/)
+  assert.match(readme, /recordPoint: true/)
+  assert.match(detail, /recordPoint: true/)
   assert.match(readme, /`search`：按控件名、症状或报错关键词/)
   assert.match(detail, /web_knowledge/)
   assert.match(detail, /currentVersion/)
@@ -1530,7 +1537,7 @@ test('expectOnScreen rejects DOM-visible popups that are clipped or covered', as
 
 test('expectOnScreen accepts a popup the user can actually see and captures it after click', async () => {
   const report = await runFlow({ url: `${fixture.baseUrl}/visual-ok`, steps: [
-    { action: 'click', target: '#open' },
+    { action: 'click', target: '#open', recordPoint: true },
     { action: 'expectOnScreen', target: '.pop', timeoutMs: 1000 },
     { action: 'screenshot', name: 'popup-visible' },
   ], ...common() })
@@ -1540,6 +1547,7 @@ test('expectOnScreen accepts a popup the user can actually see and captures it a
   assert.ok(saved && existsSync(saved))
   assert.ok(report.steps[0].screenshot, 'the real post-click screenshot remains evidence')
   assert.match(report.steps[0].detail, /via Playwright locator/)
+  assert.match(report.steps[0].detail, /at viewport \(\d+,\d+\)/)
 })
 
 test('projectSetup detects missing or partial rules without modifying AGENTS.md', async () => {

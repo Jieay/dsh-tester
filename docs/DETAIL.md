@@ -117,6 +117,7 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 筛选/保存/删除必须断业务结果，触发语义未定义时标未验证，不默认通过。
 `expectOnScreen` 在 `expectVisible` 之上检查视口交集、overflow 裁剪和 elementFromPoint 遮挡，
 用于下拉/弹层/模态框；DOM 打开但截图看不到仍判失败。click 明细标注 Playwright locator，和 script 区分。
+`click` 可传 `recordPoint: true` 记录视口坐标；禁止为解锁 script 故意写失败断言，坐标不代替 expectOnScreen。
 
 ### 经验检索与修订
 

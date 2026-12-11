@@ -5,6 +5,21 @@
 
 ## [未发布]
 
+## [0.17.1] - 2026-12-11
+
+### 修复坐标取证诱导故意失败
+
+v0.17.0 后真实 sixfix 复验：3 条 flow 正确使用 expectOnScreen，浮层截图与报告一致。
+但测试角色提议、主 agent 采纳了「提前设计必失败断言解锁 script」的错误经验，且过度声称
+locator.click 一定能发现裁剪/遮挡。该经验已在 zentaopms 项目内更正。
+
+- `click` 新增 `recordPoint: true`：记录视口点击坐标，无需 script，不制造失败。
+- 明确禁止为解锁 script 故意写失败断言；不支持的证据标未覆盖。
+- 坐标不代替 expectOnScreen；locator.click 成功不单独证明视觉可点。
+- 人设/技能/usage/README/DETAIL 同步，schema 与行为回归覆盖。
+
+测试 80 → 80。
+
 ## [0.17.0] - 2026-12-11
 
 ### 修复视觉假阳性：真实浏览器点击不等于用户看得到

@@ -289,6 +289,8 @@ flow N: closeSession=true                        ← 结束，关浏览器
 并看步骤截图里是否确实出现。`expectVisible` 的非空盒模型不等于用户看得到。
 DOM 已打开但截图没有目标 = 失败/疑似视觉缺陷；不要继续点击不可见选项后报通过。
 报告里的 `via Playwright locator`、script 和坐标点击是不同证据，不笼统称为真实鼠标验证。
+需要坐标明细用 `click` + `recordPoint: true`；**禁止故意写必失败断言解锁 script**。
+locator.click 不能单独证明未被裁剪，仍要 expectOnScreen + 截图。
 
 ### 断言设计前，按动作再查经验
 

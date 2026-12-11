@@ -407,6 +407,10 @@
               "saveAs": {
                 "type": "string",
                 "description": "script 必填：这条经验的名字（小写字母/数字/连字符，如 biall-picker）。同一 saveAs 的重试不计入熔断。"
+              },
+              "recordPoint": {
+                "type": "boolean",
+                "description": "click：在明细里记录视口点击坐标，无需 script；坐标证据不代替 expectOnScreen 的视觉裁剪/遮挡检查。"
               }
             },
             "required": [
