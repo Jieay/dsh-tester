@@ -155,6 +155,7 @@ load 状态，但正文在 iframe 里还要加载，固定等 350ms 截出来的
 `web_knowledge` 支持：
 
 - `read`：按 URL / slug 读对应页面经验；`search`：按控件名、症状或报错关键词跨正式经验文件检索；
+- `read` 还返回只读 `projectSetup`：提示 AGENTS.md 验证约定是否可能缺失；不自动写文件、不阻塞测试，初始化需加载 `frontend-verify-rules` 并在写入前确认；
 - `propose`：测试角色登记待确认提议；主 agent 用 `inbox` 查看，确认后 `write` 再 `resolve`；
 - `level`：`high` 表示高复用，读取时排前；写入时沿用 inbox 级别；
 - 同一 slug + 同标题更新原条目，标题改过可传 `replaceTitle`；

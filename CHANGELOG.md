@@ -5,6 +5,23 @@
 
 ## [未发布]
 
+## [0.16.0] - 2026-12-11
+
+### 新增：新项目验证规则只读预检
+
+真实 PackSight 会话显示：主 agent 已委派测试，但项目未通过 frontend-verify-rules 初始化，
+AGENTS 只有一条通用浏览器规则；产物被委派 prompt 指到 /tmp，经验库只有 README。
+
+- `web_knowledge read` 返回 `projectSetup`：missing/partial/ready、AGENTS 路径和缺项。
+- **只读启发式提示，不写 AGENTS.md、不阻塞测试**；ready 也不证明规则正确。
+- 模式一可自动加载 frontend-verify-rules，先出补齐计划，写入前必须确认；跳过可继续测试。
+- 模式二只报告主 agent，不自行修改项目规则。
+- 标准模式首次委派前先 read 检查；需要初始化时先征得确认。
+
+真实 PackSight 冒烟：正确识别 partial，缺产物目录、经验库、expectUrl、projectDir，AGENTS 未改。
+
+测试 77 → 78。
+
 ## [0.15.2] - 2026-12-11
 
 ### 开发规范：插件更新必须同步文档

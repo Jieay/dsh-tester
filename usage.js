@@ -32,6 +32,13 @@ const RULES = `## 前端验证
 
 子代理看不到父会话的历史，prompt 是它的唯一输入。少写一项，它就得猜，猜就是浪费时间。
 
+### 新项目先检查验证规则
+
+首次在新项目委派前，用 \`web_knowledge mode: "read"\`（传项目根 \`projectDir\`）查看 \`projectSetup\`。
+missing / partial 时提示用户可用 \`frontend-verify-rules\` 补齐；**写 AGENTS.md 前必须确认**，
+不得因为使用了测试工具就隐式修改项目规则。用户跳过不阻塞测试，但报告要注明这个缺口。
+ready 只是启发式结果，不代表项目规则一定正确。
+
 ### 独立验证点可以并行委派
 
 复验多个互不依赖的修复点、不同账号各验各的页面——可以同时派多个 \`tester_subagent\`，

@@ -798,7 +798,7 @@
     }
   },
   "web_knowledge": {
-    "description": "读、检索或写**本项目**的测试经验（.dsh-tester/knowledge/）。`search`：按控件名/症状/报错关键词跨正式经验文件检索具体条目，返回 slug、级别、验证版本和写法；`read`：按 URL/slug 读经验。测试角色提议用 `propose` 登记；主 agent 收尾用 `inbox` → `write`（保留 level、同主题更新）→ `resolve`。",
+    "description": "读、检索或写**本项目**的测试经验（.dsh-tester/knowledge/）。`search`：按控件名/症状/报错关键词跨正式经验文件检索具体条目，返回 slug、级别、验证版本和写法；`read`：按 URL/slug 读经验。测试角色提议用 `propose` 登记；主 agent 收尾用 `inbox` → `write`（保留 level、同主题更新）→ `resolve`。 `read` 还只读检测项目 AGENTS.md 验证约定并返回 projectSetup；不会自动初始化或修改项目文件。",
     "parameters": {
       "type": "object",
       "properties": {
@@ -812,7 +812,7 @@
             "inbox",
             "resolve"
           ],
-          "description": "read 查经验（默认）；search 跨文件关键词检索；propose 测试角色登记提议；inbox 看待确认清单；write 写入正式经验（需确认）；resolve 勾掉提议。"
+          "description": "read 查经验并只读返回 projectSetup（默认）；search 跨文件关键词检索；propose 测试角色登记提议；inbox 看待确认清单；write 写入正式经验（需确认）；resolve 勾掉提议。"
         },
         "urls": {
           "type": "array",

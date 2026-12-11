@@ -116,6 +116,8 @@ iframe 说明：服务端渲染应用常把业务界面装在 iframe 里。`web_
 `web_knowledge` 的经验根是 `projectDir/.dsh-tester/knowledge/`。`read` 按 URL/slug 读取；
 `search` 按控件名、症状或报错关键词跨正式经验文件检索，返回具体条目、级别和验证版本，
 即时扫描，不维护索引文件，也不检索 inbox。
+`read` 另返回 `projectSetup`（missing/partial/ready + 缺项），只读启发式检查 AGENTS.md，
+不自动修改、不阻塞测试；需要初始化时加载 `frontend-verify-rules`，写规则前必须确认。
 
 测试角色用 `propose` 登记；主 agent 用 `inbox` → `write` → `resolve` 处理。
 write 沿用 inbox 的 `level`；同一 slug + 同标题更新原条目，标题改过用 `replaceTitle`。

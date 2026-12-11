@@ -25,6 +25,12 @@
 
 ---
 
+## 项目验证规则的只读预检
+
+`web_knowledge read` 会带 `projectSetup`。missing/partial 时：模式一可加载 `frontend-verify-rules`
+先出补齐计划，写 AGENTS.md 前必须确认；模式二只报告主 agent。用户跳过可继续测试，
+报告注明缺口。检测是启发式提示，不阻塞，也不自动写文件。
+
 ## 阶段一：理解（不读代码/需求，不开浏览器）
 
 你要回答的问题是：**「这个模块应该做什么？」**

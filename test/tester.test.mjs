@@ -1497,6 +1497,36 @@ test('knowledge search finds lessons across files by symptom and excludes inbox'
   }
 })
 
+test('projectSetup detects missing or partial rules without modifying AGENTS.md', async () => {
+  const { knowledgeTarget } = await import('../lib/run.js')
+  const { renderKnowledge } = await import('../lib/shared.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-setup-'))
+  try {
+    const missing = await knowledgeTarget({ workingDirectory: proj, mode: 'read' })
+    assert.equal(missing.projectSetup.status, 'missing')
+    assert.equal(missing.projectSetup.readOnly, true)
+    assert.ok(!existsSync(join(proj, 'AGENTS.md')), 'detection must not create project rules')
+    assert.match(renderKnowledge(missing), /项目验证规则：未初始化/)
+
+    const basic = '# 项目\n\n界面改动后使用 tester_subagent 真实浏览器验证并留截图。\n'
+    await writeFile(join(proj, 'AGENTS.md'), basic)
+    const partial = await knowledgeTarget({ workingDirectory: proj, mode: 'read' })
+    assert.equal(partial.projectSetup.status, 'partial')
+    assert.ok(partial.projectSetup.missing.includes('projectDir 归属'))
+    assert.equal(await readFile(join(proj, 'AGENTS.md'), 'utf8'), basic, 'partial detection must not rewrite rules')
+
+    await writeFile(join(proj, 'AGENTS.md'), [
+      '真实浏览器 tester_subagent web_flow', '截图 screenshot', 'test-reports',
+      'knowledge/ 经验库', 'expectUrl 跳到登录页 登录态无效', 'projectDir', '功能点 结论表格',
+    ].join('\n'))
+    const ready = await knowledgeTarget({ workingDirectory: proj, mode: 'read' })
+    assert.equal(ready.projectSetup.status, 'ready')
+    assert.equal(ready.projectSetup.missing.length, 0)
+  } finally {
+    await rm(proj, { recursive: true, force: true })
+  }
+})
+
 test('looksLikeLoginUrl recognises login entry points', () => {
   for (const url of [
     'http://x/index.php?m=user&f=login',
