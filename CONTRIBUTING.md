@@ -80,8 +80,10 @@ pnpm test    # 针对本地夹具应用的真实浏览器测试
 | `lib/report.js`（报告排版） | 1 级 |
 | `lib/audit.js`（渲染判定、截图） | 1 + 2 级 |
 | `lib/flow.js`（交互、选择器） | 1 + 2 级 |
+| `lib/run.js`、`lib/session.js`、`lib/paths.js`、`lib/knowledge.js`、`lib/setup.js`（编排、会话、路径、经验） | 1 + 2 级；改了会话或产物归属再加 3 级 |
 | `cordis.patch.yml`、`index.js`、`usage.js`（装配、提示、工具注册） | 1 + 3 级 |
 | `lib/schemas.json`（工具契约） | 1 + 3 级，且要跑 `npm publish --dry-run` 确认 |
+| `skills/*.md`、`templates/`（模型照着执行的规则文本） | 1 级；改变了委派或验收口径的加 3 级 |
 
 ### 缺陷修复的五步流程
 
@@ -142,19 +144,20 @@ CHANGELOG 里写清**这个缺陷是怎么被发现的**——下一个人能据
 另外，账号开了 2FA 时 `npm publish` 会打印链接等你在浏览器确认。脚本对这一步**继承 stdio**，
 不会和 2FA 死锁——这是写脚本时自己踩出来的。
 
-### 两条必须遵守的约束
+### 三条必须遵守的约束
 
 1. **不要从 `@deepseek-ai/*` 导入任何东西。** 以 `link:` 方式从工作区安装的 bundle，
    Node 会按真实路径解析，这些标识符无法解析，激活时会报 `tester-tools ...: never started`。
    工具 schema 因此预编译在 `lib/schemas.json`。
-2. **改 `cordis.patch.yml` 后必须在运行中的 profile 里重装**：`plugin_manager` 的
-   `remove_bundle` 再 `install_bundle`。重复 `install_bundle` 会返回 `already-installed`，
-   不会重新应用补丁。
-3. **改完代码必须重启 DSH，不要相信 `applied`。** DSH 用原生 `import()` 加载插件，
-   Node 对同一个 `file://` URL 在进程内只加载一次；`remove_bundle` + `install_bundle`
-   不清这个缓存。入口文件可能热重载，但进程里已缓存的依赖模块不会失效——
-   实测两次都是「文件里明明有这个导出，加载器报没有」：
-   0.11.0 的 `renderKnowledge`、0.11.4 的 `renderInbox`。
+2. **改了运行时代码必须在运行中的 profile 里重装**：`plugin_manager` 的 `remove_bundle` 再
+   `install_bundle`。适用于 `cordis.patch.yml`、`index.js`、`usage.js`、`knowledge.js`、`skill.js`
+   和 `skills/*.md`。重复 `install_bundle` 会返回 `already-installed`，不会重新应用补丁。
+3. **重装后不要只看返回值，要确认行为。** DSH 用原生 `import()` 加载插件，Node 对同一个
+   `file://` URL 在进程内只加载一次。实测出现过入口已热重载、依赖模块仍是旧实例的情况，
+   表现是「文件里明明有这个导出，加载器报没有」：0.11.0 的 `renderKnowledge`、0.11.4 的 `renderInbox`。
+   0.18.0 和 0.19.0 在 DSH 24.22.3 上 `remove_bundle` + `install_bundle` 返回 `applied` 后，
+   用探测调用确认过运行中的进程已是新行为。所以：返回 `applied` 时做一次最小调用确认；
+   返回 `restart-required`，或出现 `does not provide an export named …`，就重启 DSH。
    **本地新进程 `import()` 正常 ≠ 运行中的 DSH 正常**——单测都在新进程，测不出这个。
 
 ### 发布（维护者）
@@ -163,7 +166,7 @@ CHANGELOG 里写清**这个缺陷是怎么被发现的**——下一个人能据
 
 ```bash
 # 改完代码
-make check          # 语法 + 42 个测试 + 发布前预检（不发布）
+make check          # 语法 + 全部测试 + 发布前预检（不发布）
 make tag            # 给当前版本打 tag 并推送；tag 已存在但不指向 HEAD 会拒绝
 make release-fast   # 发布 + 真实安装验证（刚跑过测试，跳过测试套件）
 ```
@@ -182,11 +185,11 @@ make release        # check（含测试）→ 发 → 真实安装验证
 
 **先升版本号**：改 `package.json` 的 `version` 并在 `CHANGELOG.md` 加一节，提交后再 `make tag`。
 
-**本地生效 ≠ 发布**：本机 DSH 用的是 `link:` 安装，改代码后重启 DSH 就生效，**不需要发 npm**。
+**本地生效 ≠ 发布**：本机 DSH 用的是 `link:` 安装，改代码后重装即生效（必要时重启），**不需要发 npm**。
 发 npm 只为两件事：给别人装，或留一个可回滚的版本节点。别每改一行就发一次。
 
 发布后如果需要在本机 DSH 里生效，还要 `make install`（或手动 `remove_bundle` + `install_bundle`），
-然后重启 DSH——运行中的进程持有旧的模块实例，不重启不会加载新代码。
+进程里还是旧模块时（见上面第 3 条）重启 DSH。
 
 版本号含义：`MAJOR.MINOR.PATCH`。破坏兼容的改动（例如工具名、参数、补丁结构变化）才动 MAJOR；
 新增能力动 MINOR；修 Bug 动 PATCH。工具名和 `cordis.patch.yml` 里的行 id 属于对外契约，

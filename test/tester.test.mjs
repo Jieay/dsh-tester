@@ -782,6 +782,11 @@ test('the schema enum advertises every supported action', async () => {
   for (const action of declared) {
     assert.ok(advertised.includes(action), `action ${action} is implemented but missing from the schema enum`)
   }
+  // 动作实现了，文档里也必须有——expectOnScreen / script 曾只存在于代码里
+  const detail = await readFile(new URL('../docs/DETAIL.md', import.meta.url), 'utf8')
+  for (const action of declared) {
+    assert.ok(detail.includes(`\`${action}\``), `action ${action} is implemented but missing from docs/DETAIL.md`)
+  }
 })
 
 test('losslessJson rejects negative zero like the DSH validator does', async () => {
@@ -1428,6 +1433,21 @@ test('docs describe projectDir-first artifacts and the mode-one lead role consis
   assert.match(agents, /插件有更新，必须同步相关文档/)
   assert.match(agents, /文档更新与功能改动放在\*\*同一次提交\*\*/)
   assert.match(contributing, /文档同步是硬要求/)
+  // 文档不得退回「两个工具」时代的表述，也不得与现有行为相反
+  for (const [name, text] of [['README', readme], ['DETAIL', detail]]) {
+    assert.ok(!/两个真实浏览器工具|这两个工具/.test(text), `${name} must describe the full tool set`)
+    for (const tool of ['web_query', 'web_status', 'web_knowledge']) assert.ok(text.includes(`\`${tool}\``), `${name} must mention ${tool}`)
+  }
+  assert.ok(!detail.includes('没有跨调用共享登录态'), 'keepSession exists; DETAIL must not deny it')
+  assert.ok(!/failed-step-NN\.png/.test(readme), 'no failed-step-NN file is written any more')
+  assert.match(detail, /当前配置为 2/, 'maxDepth is 2 so the tester lead can delegate')
+  assert.match(template, /委派时写清五件事/)
+  assert.match(template, /projectDir=/)
+  assert.match(verify, /写清五件事/)
+  assert.match(contributing, /三条必须遵守的约束/)
+  // 版本号与 CHANGELOG 对得上，避免发出去的东西和文档对不上
+  const [pkg, changelog] = await Promise.all([read('../package.json'), read('../CHANGELOG.md')])
+  assert.equal(JSON.parse(pkg).version, /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog)?.[1], 'CHANGELOG top version must match package.json')
   for (const [name, text] of [['README', readme], ['DETAIL', detail], ['SECURITY', security], ['AGENTS template', template], ['verify skill', verify]]) {
     assert.match(text, /项目根|projectDir/, `${name} must describe the project-root rule`)
   }

@@ -1,6 +1,6 @@
 # dsh-tester
 
-> 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用的测试工程师角色：一个预设角色、一个可委派的测试子代理，外加两个真实浏览器工具，专门抓「接口测试都过、前端页面却不能用」这类问题。
+> 给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用的测试工程师角色：一个预设角色、一个可委派的测试子代理、一组真实浏览器工具和一套项目级测试经验库，专门抓「接口测试都过、前端页面却不能用」这类问题。
 
 [![CI](https://github.com/Jieay/dsh-tester/actions/workflows/ci.yml/badge.svg)](https://github.com/Jieay/dsh-tester/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@jieay/dsh-tester)](https://www.npmjs.com/package/@jieay/dsh-tester)
@@ -18,10 +18,15 @@
 
 | 部件 | 作用 |
 | --- | --- |
-| `tester` 预设角色 | 会话角色：测试方法论、浏览器工具、证据先行的汇报规范 |
+| `tester` 预设角色 | 会话角色：测试方法论、浏览器工具、证据先行的汇报规范。直接对话时是**测试负责人**，被委派时是**执行者** |
 | `tester_subagent` 工具 | 任意会话都能把测试任务派给这个角色，跑完带回结论 |
 | `web_audit` 工具 | 审计一组页面：渲染判定、console、页面异常、网络、HTTP 状态、截图 |
 | `web_flow` 工具 | 执行一条声明的用户旅程（填表、点击、断言），逐步报通过/失败 |
+| `web_query` 工具 | 查真实 DOM 结构，返回可直接用的选择器和 frame 序号 |
+| `web_status` 工具 | 查看缓存的浏览器会话谁在跑、跑了多久（仅测试角色可用） |
+| `web_knowledge` 工具 | 读、检索、沉淀**项目级**测试经验；标准模式的主 agent 也能直接调用 |
+| `test-design-methods` 技能 | 测试方法论：理解 → 计划 → 执行 → 报告 |
+| `frontend-verify-rules` 技能 | 为项目调查并补写 `AGENTS.md` 的前端验证约定 |
 
 ## 安装
 
@@ -106,7 +111,7 @@ web_query(url: "http://127.0.0.1:5173/orders", text: "新建")
 | --- | --- | --- |
 | 动作步骤（点击/跳转/填表/按键…） | 成功和失败都截 | `step-NN-<动作>.png` |
 | 断言步骤（expectText/expectUrl…） | **只在失败时**截 | `step-NN-<动作>-failed.png` |
-| 流程结束 | 截一张 | `final.png`；有失败时为 `failed-step-NN.png` |
+| 流程结束 | 无失败时截一张 | `final.png`；有失败时直接沿用失败步骤的 `step-NN-<动作>-failed.png`，不另拍 |
 
 断言成功时不截图，是因为画面和上一步完全一样——那是噪音；但断言失败时必须截，
 那正是需要证据的时刻。
@@ -122,27 +127,30 @@ load 状态，但正文在 iframe 里还要加载，固定等 350ms 截出来的
 > 审计会在未登录状态下跑完，把登录页当业务页报「通过」。用 `expectUrl` 指向登录后的地址最稳妥；
 > 一旦报告里出现「跳到登录页」，说明这次审计无效。`web_flow` 返回每一步的通过/失败，加上同样的页面证据和失败截图。
 
-插件在**项目根目录**下只占用一个 `.dsh-tester/` 文件夹，所有产物按类型归类，不会把项目目录搅乱：
+插件在**项目根目录**下只占用一个 `.dsh-tester/` 文件夹，经验和证据分开放，不会把项目目录搅乱：
 
 ```text
 <项目目录>/
 └── .dsh-tester/
-    └── test-reports/
+    ├── knowledge/                              ← 项目测试经验，要提交
+    │   ├── story-view.md
+    │   └── inbox.md                            ← 待确认的经验提议
+    └── test-reports/                           ← 证据，不提交
         ├── 2026-12-04_13-44-20_audit/
-        │   ├── report.md                          ← 可直接阅读的报告
-        │   ├── audit.json                         ← 完整结构化证据
-        │   ├── 192.168.192.25_index.php_m_my_f_index_98db71.png
-        │   └── 192.168.192.25_index.php_m_qa_f_index_505bfd.png
-        └── 2026-12-04_13-45-01_flow/
-            ├── report.md
-            ├── flow.json
-            ├── step-00-fill.png              ← 每个动作步骤各一张
-            ├── step-02-click.png
-            ├── step-04-click.png
-            └── final.png                     ← 通过时的最终状态
+        │   ├── report.md                       ← 可直接阅读的报告
+        │   ├── audit.json                      ← 完整结构化证据
+        │   └── 192.168.192.25_index.php_m_my_f_index_98db71.png
+        ├── 2026-12-09_18-02-20_flow_筛选按钮点击与展开/   ← 传了 name，目录名带用例名
+        │   ├── report.md
+        │   ├── flow.json
+        │   ├── step-00-click.png               ← 每个动作步骤各一张
+        │   └── final.png                       ← 通过时的最终状态
+        └── 2026-12-09_18-02-20_query_侦察DOM/
+            ├── query.json
+            └── page.png
 ```
 
-文件夹名是「本地开始时间 + 测试类型」，截图文件名包含该页面的完整路由（含 query），所以
+文件夹名是「本地开始时间 + 测试类型」（传了 `name` 再加用例名），截图文件名包含该页面的完整路由（含 query），所以
 `index.php?m=my&f=index` 和 `index.php?m=bug&f=browse` 不会互相覆盖。
 
 **每次运行都会写一份 `report.md`**：结论表格、失败页面证据、以及内嵌的截图（相对路径，
@@ -208,10 +216,10 @@ load 状态，但正文在 iframe 里还要加载，固定等 350ms 截出来的
 git clone https://github.com/Jieay/dsh-tester.git
 cd dsh-tester
 pnpm install
-pnpm test     # 启动本地夹具服务，在真实浏览器里跑这两个工具
+pnpm test     # 启动本地夹具服务，在真实浏览器里跑全部工具
 ```
 
-测试针对 `test/fixture.mjs`——一个故意做坏的迷你应用（一个正常页面、一个抛错导致白屏的页面、一个接口返回 500 的页面、一个登录表单）。CI 每次推送都跑同一套。
+测试针对 `test/fixture.mjs`——一个故意做坏的迷你应用（一个正常页面、一个抛错导致白屏的页面、一个接口返回 500 的页面、一个登录表单，以及 iframe 外壳、被裁剪/遮挡的浮层等）。CI 每次推送都跑同一套。
 
 常用命令都封在 `Makefile` 里（`make help` 查看）：
 
@@ -249,7 +257,8 @@ tarball 不一致这些坑它都替你拦住了，详见 [CONTRIBUTING.md](CONTR
 怎么触发：
 
 - 直接说「给这个项目配好前端测试规则」「补一份 AGENTS.md 约定」；
-- 或者 DSH 要在一个前端项目里宣称改动完成、但不确定有没有验证要求时，会自己加载它。
+- 或者 DSH 要在一个前端项目里宣称改动完成、但不确定有没有验证要求时，会自己加载它；
+- 或者 `web_knowledge read` 返回的 `projectSetup` 是 `missing` / `partial` 时（只是提示，写 `AGENTS.md` 前仍要你确认）。
 
 技能正文在仓库的 [`skills/frontend-verify-rules.md`](skills/frontend-verify-rules.md)，
 你可以直接读、直接改——它就是一段给人看也写给模型看的教程。
@@ -295,7 +304,7 @@ ZENTAO_ACCOUNT=xiaoming ZENTAO_PASSWORD=*** pnpm smoke:zentao
 ### 两条必须知道的约束
 
 1. **插件不导入任何 `@deepseek-ai/*`。** 以 `link:` 方式安装的工作区 bundle，Node 会按真实路径解析，`@deepseek-ai/*` 无法解析，激活时报 `tester-tools ...: never started`。工具 schema 因此预编译在 `lib/schemas.json`，改动时直接维护这个文件，不要指望运行时 `import`。
-2. **改补丁需要重装才生效。** 修改 `cordis.patch.yml` 后，要执行 `plugin_manager` 的 `remove_bundle` 再 `install_bundle`——重复 `install_bundle` 只会返回 `already-installed`，不会重新应用补丁。
+2. **改了运行时代码需要重装才生效。** 修改 `cordis.patch.yml`、`index.js`、`usage.js`、`skill.js` 或 `skills/*.md` 后，要执行 `plugin_manager` 的 `remove_bundle` 再 `install_bundle`——重复 `install_bundle` 只会返回 `already-installed`，不会重新应用补丁。重装后用一次最小调用确认行为：返回 `restart-required`，或出现 `does not provide an export named …`，说明进程里还是旧模块，重启 DSH。
 
 完整行为与限制见 [docs/DETAIL.md](docs/DETAIL.md)。
 

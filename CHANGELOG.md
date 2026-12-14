@@ -5,6 +5,28 @@
 
 ## [未发布]
 
+## [0.19.1] - 2026-12-14
+
+### 文档：全面核对并修正与现状不符的说明
+
+逐份对照代码事实核对 README / DETAIL / CONTRIBUTING / AGENTS 模板 / `frontend-verify-rules` 技能，
+修正早期遗留的偏差：
+
+- README、DETAIL 仍写「两个真实浏览器工具」「委派写清三件事」：补齐 `web_query`、`web_status`、
+  `web_knowledge` 和两个技能；委派改为五要素（功能描述 / 文件路径 / 入口 URL / 登录方式 / 项目根目录）。
+- DETAIL 动作清单缺 `expectOnScreen`、`expectDisabled`、`expectEnabled`、`script`：补全，并说明
+  `script` 的 `reason` / `saveAs` / 门禁与 `keepSession` 会话复用。
+- DETAIL「没有跨调用共享登录态」「setupSteps 不会识别登录页」「maxDepth 必须为 1」与现状相反，
+  已更正（keepSession 存在、审计会判跳登录页、maxDepth 为 2）。
+- README 截图说明里的 `failed-step-NN.png` 早已不生成；产物目录树补上 `knowledge/` 和带用例名的目录。
+- CONTRIBUTING：验证级别表补上 run / session / paths / knowledge / setup 与 skills / templates；
+  「改完必须重启、不要相信 applied」改为「重装后用最小调用确认行为」（0.18.0、0.19.0 在 DSH 24.22.3
+  上实测 `applied` 即生效，但出现过导出缺失的缓存报错）。
+- 新增防漂移测试：每个已实现的动作必须出现在 DETAIL；工具清单不得退回「两个工具」；
+  版本号与 CHANGELOG 对得上。
+
+测试 83 → 83（断言增加，用例数不变）。运行时行为无变化；`frontend-verify-rules` 技能正文有改动，需重装生效。
+
 ## [0.19.0] - 2026-12-14
 
 ### 修复：箭头函数写法的 script 从未执行却报通过
