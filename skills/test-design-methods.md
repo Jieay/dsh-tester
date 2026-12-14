@@ -204,6 +204,9 @@ web_flow(name: "排序-点3次", ...)
 传给脚本的：`page` 是完整 Playwright 页面，`frame` 是当前 frame（指定了 `frame: N` 就是那个），
 `expect` 是只读断言（`expect.visible(sel)` / `expect.text(sel, '...')` / `expect.count(sel, n)` / `expect.url('...')`）。
 返回值成为这一步的说明；`throw` 即失败。
+函数体（`return await page.title()`）和 `async ({ page }) => { ... }` 两种写法都会真正执行。
+**一定写 `return`**：不写只会得到 `script xxx done`，等于没有取证。
+脚本里 `page.screenshot({ path })` 的路径必须是项目内的绝对路径——传了 `projectDir` 时，写 `/tmp` 或相对路径会被拒绝。
 
 **切账号**：`keepSession` 沿用上一个账号的 cookie。切之前必须 `closeSession: true`，否则**用普通账号
 的身份打开管理员页面**，拿到「无权访问」还以为是权限 bug（实测发生过）。工具会在账号不一致时拒绝，但别指望它兜底。

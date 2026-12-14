@@ -398,7 +398,7 @@
               },
               "code": {
                 "type": "string",
-                "description": "script 动作的代码：一段 async 函数体，可用 page（Playwright）、frame（当前 frame）、expect（只读断言：visible/text/count/url）。返回值成为这一步的说明；throw 即失败。"
+                "description": "script 动作的代码。两种写法都会真正执行：① 函数体——直接写语句，page（Playwright）、frame（当前 frame）、expect（只读断言：visible/text/count/url）已可直接用，如 `return await page.title()`；② 一个函数——`async ({ page, frame, expect }) => { ... }`。返回值成为这一步的说明，throw 即失败；不写 return 只会得到 `script xxx done`。脚本里 page.screenshot({ path }) 的 path 必须是项目内的绝对路径。"
               },
               "reason": {
                 "type": "string",

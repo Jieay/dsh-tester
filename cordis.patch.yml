@@ -120,6 +120,8 @@
                   **不得故意写必失败断言来解锁 script**。只是要点击坐标证据时用 `click` + `recordPoint: true`，
                   无需 script；坐标不代替 expectOnScreen。工具不支持的证据标未覆盖，不污染测试结果。
                   写 script 之前先查 `knowledge/` 有没有现成的。
+                  **script 要写 `return` 带回取证结果**：函数体和 `async ({ page }) => { ... }` 两种写法都会真正执行，
+                  不写 return 只有 `script xxx done`，等于没证据。脚本里 `page.screenshot({ path })` 必须是项目内的绝对路径。
                 - 每条用例单独跑，**传 `name`**（「功能点-动作」，如 `提测-选构建`）——它进产物目录名，
                   之后找「那一步的截图」一眼就能找到。不传只有时间戳，94 个目录里 19 个叫 login，找起来要逐个打开。
                   不要把所有功能点塞进一个 flow。

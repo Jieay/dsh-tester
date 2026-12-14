@@ -289,6 +289,8 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /5 分钟闲置回收只是兜底/)
   assert.match(registered.text, /产物目录不要你定/)
   assert.match(registered.text, /不要把截图\/产物指到 `\/tmp` 等项目外目录/)
+  assert.match(registered.text, /web_knowledge` 就在你自己的工具列表里/)
+  assert.match(registered.text, /web_status` 只有测试角色自己有，你没有/)
   assert.match(registered.text, /任务收尾时必做.*mode: "inbox"/)
   assert.match(registered.text, /不要凭记忆写/)
   assert.match(registered.text, /mode: "write"\` 写入，再 \`mode: "resolve"\` 勾掉/)
@@ -542,6 +544,8 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /## 执行前的计划缺口审查/)
   assert.match(design.content, /整个测试任务收尾也要显式关闭/)
   assert.match(design.content, /以项目规则为准：继续传 `projectDir`/)
+  assert.match(design.content, /两种写法都会真正执行/)
+  assert.match(design.content, /一定写 `return`/)
   assert.match(design.content, /### 断言设计前，按动作再查经验/)
   assert.match(design.content, /### 最后一条消息必须是完整报告/)
   assert.match(design.content, /\*\*怎么分组\*\*.*总时长 = 最慢的那组/)
@@ -1081,6 +1085,8 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /任务用过 keepSession，收尾最后一条 flow 必须带 closeSession: true/)
   assert.match(persona, /不要把截图\/产物指到 `\/tmp` 等项目外目录/)
   assert.match(persona, /与项目规则冲突时（如指到 `\/tmp`），以项目规则为准/)
+  assert.match(persona, /script 要写 `return` 带回取证结果/)
+  assert.match(persona, /page\.screenshot\(\{ path \}\)` 必须是项目内的绝对路径/)
   assert.match(persona, /分组要均衡.*总时长 = 最慢那组/)
   // 经验走 inbox，不靠记忆
   assert.match(persona, /报告发出去之前[\s\S]{0,80}mode: "propose"` 登记到待确认清单\*\*/)
@@ -1435,6 +1441,8 @@ test('docs describe projectDir-first artifacts and the mode-one lead role consis
   assert.match(readme, /recordPoint: true/)
   assert.match(readme, /指向项目外的 `artifactsDir`/)
   assert.match(detail, /指向项目外的 `artifactsDir`/)
+  assert.match(readme, /写成函数体或 `async \(\{ page \}\) => \{ \.\.\. \}` 都会真正执行/)
+  assert.match(detail, /两种写法都真正执行/)
   assert.match(detail, /recordPoint: true/)
   assert.match(detail, /已有计划也先做缺口审查/)
   assert.match(readme, /`search`：按控件名、症状或报错关键词/)
@@ -1567,7 +1575,7 @@ test('expectOnScreen accepts a popup the user can actually see and captures it a
 
 test('artifacts outside the project are refused when projectDir is given', async () => {
   // 实测主 agent 在委派 prompt 里写「截图保存到 /tmp/...」，116 个证据文件落进系统临时目录。
-  const { assertArtifactsInsideProject } = await import('../lib/run.js')
+  const { assertArtifactsInsideProject } = await import('../lib/paths.js')
   const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-guard-'))
   const outside = await mkdtemp(join(tmpdir(), 'dsh-tester-outside-'))
   const alias = join(tmpdir(), `dsh-tester-alias-${process.pid}`)
@@ -1596,6 +1604,56 @@ test('artifacts outside the project are refused when projectDir is given', async
     await rm(alias, { force: true })
     await rm(proj, { recursive: true, force: true })
     await rm(outside, { recursive: true, force: true })
+  }
+})
+
+test('script runs whether written as a function body or as an arrow function', async () => {
+  // 实测磁盘上 37 个 script 步骤写成箭头函数：函数体从未被调用，却报「script xxx done」。
+  const schemas = JSON.parse(await readFile(new URL('../lib/schemas.json', import.meta.url), 'utf8'))
+  assert.match(schemas.web_flow.parameters.properties.steps.items.properties.code.description, /两种写法都会真正执行/)
+  const gate = { action: 'expectText', target: '#never-exists', text: 'x', timeoutMs: 300 }
+  const shapes = await runFlow({ url: `${fixture.baseUrl}/dom`, stopOnFailure: false, steps: [
+    gate,
+    { action: 'script', saveAs: 'arrow-object', reason: 'r', code: "async ({ page }) => { return 'arrow:' + await page.title() }" },
+    { action: 'script', saveAs: 'arrow-positional', reason: 'r', code: "async (page) => page.locator('#create-btn').innerText()" },
+    { action: 'script', saveAs: 'plain-body', reason: 'r', code: "return 'body:' + await page.locator('#create-btn').innerText()" },
+  ], ...common() })
+  assert.equal(shapes.steps[0].ok, false, 'a failed primitive opens the script gate')
+  assert.match(shapes.steps[1].detail, /^script arrow-object: arrow:/)
+  assert.equal(shapes.steps[2].detail, 'script arrow-positional: 新建')
+  assert.equal(shapes.steps[3].detail, 'script plain-body: body:新建')
+  // 箭头函数里抛错必须让步骤失败——以前整段脚本不执行，照样报通过
+  const thrown = await runFlow({ url: `${fixture.baseUrl}/dom`, stopOnFailure: false, steps: [
+    gate,
+    { action: 'script', saveAs: 'arrow-throws', reason: 'r', code: "async ({ page }) => { throw new Error('箭头函数里的错误') }" },
+  ], ...common() })
+  assert.equal(thrown.steps[1].ok, false)
+  assert.match(thrown.steps[1].detail, /箭头函数里的错误/)
+})
+
+test('script screenshots must stay inside the project when projectDir is given', async () => {
+  // artifactsDir 的守卫管不到脚本自己写的 page.screenshot({ path })。
+  const { screenshotPathsOutsideProject } = await import('../lib/paths.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-script-path-'))
+  try {
+    assert.deepEqual(await screenshotPathsOutsideProject("await page.screenshot({ path: '/tmp/a.png' })", proj), ['/tmp/a.png'])
+    assert.deepEqual(await screenshotPathsOutsideProject('page.screenshot({path:"shots/a.png", fullPage:false})', proj), ['shots/a.png'])
+    assert.deepEqual(await screenshotPathsOutsideProject(`await page.screenshot({ path: \`${proj}/.dsh-tester/test-reports/a.png\` })`, proj), [])
+    assert.deepEqual(await screenshotPathsOutsideProject('await page.screenshot({ path: `/tmp/${name}.png` })', proj), [], '带 ${} 的模板字符串解析不了，不处理')
+    assert.deepEqual(await screenshotPathsOutsideProject("await page.screenshot({ path: '/tmp/a.png' })", undefined), [], '不传 projectDir 不检查')
+    // 端到端：传了 projectDir，脚本里写 /tmp 截图路径被拒绝，且文件不会生成
+    const run = await runFlow({ url: `${fixture.baseUrl}/dom`, projectDir: proj, stopOnFailure: false, steps: [
+      { action: 'expectText', target: '#never-exists', text: 'x', timeoutMs: 300 },
+      { action: 'script', saveAs: 'shot-outside', reason: 'r', code: "await page.screenshot({ path: '/tmp/dsh-tester-script-leak.png' }); return 'leaked'" },
+      { action: 'script', saveAs: 'shot-inside', reason: 'r', code: `await page.screenshot({ path: '${proj}/.dsh-tester/test-reports/ok.png' }); return 'inside'` },
+    ], ...common(), artifactsDir: join(proj, '.dsh-tester', 'test-reports') })
+    assert.equal(run.steps[1].ok, false)
+    assert.match(run.steps[1].detail, /截图路径不在被测项目内[\s\S]*\/tmp\/dsh-tester-script-leak\.png/)
+    assert.equal(run.steps[2].detail, 'script shot-inside: inside')
+    assert.equal(existsSync('/tmp/dsh-tester-script-leak.png'), false)
+    assert.equal(existsSync(join(proj, '.dsh-tester', 'test-reports', 'ok.png')), true)
+  } finally {
+    await rm(proj, { recursive: true, force: true })
   }
 })
 

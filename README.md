@@ -158,6 +158,8 @@ load 状态，但正文在 iframe 里还要加载，固定等 350ms 截出来的
 `expectVisible` 的非空盒模型不等于用户实际可见。
 点击坐标明细用 `click` + `recordPoint: true`，不要故意制造失败解锁 script；坐标不代替视觉断言。
 即使主 agent 已给计划，执行前也要审查业务结果、视觉、状态转换、字段边界和触发语义；keepSession 任务收尾显式 closeSession。
+`script` 步骤的代码写成函数体或 `async ({ page }) => { ... }` 都会真正执行；返回值成为该步说明，所以要写 `return`，否则只有 `script xxx done`。
+脚本里 `page.screenshot({ path })` 必须是项目内的绝对路径——传了 `projectDir` 时，`/tmp` 或相对路径会被拒绝。
 
 ## 项目测试经验
 
