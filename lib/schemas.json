@@ -244,7 +244,7 @@
               },
               "emptyDocument": {
                 "type": "boolean",
-                "description": "服务端返回的 HTML 几乎为空（HTTP 200 但响应体很小）：通常是路由猜错或缺上下文参数，不是前端脚本问题。"
+                "description": "服务端返回的 HTML 几乎为空（HTTP 200、响应体很小、白屏），且没有未捕获异常和脚本加载失败：通常是路由猜错或缺上下文参数，不是前端脚本问题。入口脚本 404 或运行时报错造成的白屏不算，仍只报 whiteScreen。"
               }
             },
             "required": [

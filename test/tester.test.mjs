@@ -291,6 +291,7 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /不要把截图\/产物指到 `\/tmp` 等项目外目录/)
   assert.match(registered.text, /web_knowledge` 就在你自己的工具列表里/)
   assert.match(registered.text, /web_status` 只有测试角色自己有，你没有/)
+  assert.match(registered.text, /「服务端返回空文档」且没有脚本异常或加载失败/)
   assert.match(registered.text, /任务收尾时必做.*mode: "inbox"/)
   assert.match(registered.text, /不要凭记忆写/)
   assert.match(registered.text, /mode: "write"\` 写入，再 \`mode: "resolve"\` 勾掉/)
@@ -1092,6 +1093,7 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /与项目规则冲突时（如指到 `\/tmp`），以项目规则为准/)
   assert.match(persona, /script 要写 `return` 带回取证结果/)
   assert.match(persona, /page\.screenshot\(\{ path \}\)` 必须是项目内的绝对路径/)
+  assert.match(persona, /报告说「服务端返回空文档」且没有列出脚本异常或加载失败时，才是 URL\/参数问题/)
   assert.match(persona, /分组要均衡.*总时长 = 最慢那组/)
   // 经验走 inbox，不靠记忆
   assert.match(persona, /报告发出去之前[\s\S]{0,80}mode: "propose"` 登记到待确认清单\*\*/)
@@ -1463,6 +1465,8 @@ test('docs describe projectDir-first artifacts and the mode-one lead role consis
   assert.match(detail, /指向项目外的 `artifactsDir`/)
   assert.match(readme, /写成函数体或 `async \(\{ page \}\) => \{ \.\.\. \}` 都会真正执行/)
   assert.match(detail, /两种写法都真正执行/)
+  assert.match(readme, /`emptyDocument`/)
+  assert.match(detail, /才判 `emptyDocument`/)
   assert.match(detail, /recordPoint: true/)
   assert.match(detail, /已有计划也先做缺口审查/)
   assert.match(readme, /`search`：按控件名、症状或报错关键词/)
@@ -1675,6 +1679,36 @@ test('script screenshots must stay inside the project when projectDir is given',
   } finally {
     await rm(proj, { recursive: true, force: true })
   }
+})
+
+test('a blank page caused by script errors is not reported as a server empty document', async () => {
+  // 实测插件自带的 /broken（脚本抛错白屏）被判「服务端返回空文档」，报告让 Agent 去改 URL 参数——方向正好相反。
+  const { auditReportMarkdown } = await import('../lib/report.js')
+  const report = await auditPages({ urls: [
+    `${fixture.baseUrl}/broken`, `${fixture.baseUrl}/spa-entry-404`,
+    `${fixture.baseUrl}/empty`, `${fixture.baseUrl}/empty-missing-css`,
+  ], ...common() })
+  const [broken, missingEntry, empty, emptyBadCss] = report.pages
+  for (const page of report.pages) {
+    assert.equal(page.whiteScreen, true, page.url)
+    assert.equal(page.ok, false, page.url)
+  }
+  assert.equal(broken.emptyDocument, false, 'a runtime exception is a frontend failure, not an empty document')
+  assert.equal(missingEntry.emptyDocument, false, 'a missing entry script is a frontend/deploy failure, not an empty document')
+  assert.equal(empty.emptyDocument, true, 'a tiny document with nothing else going wrong really is an empty document')
+  assert.equal(emptyBadCss.emptyDocument, true, 'no script is involved, so it is still an empty document')
+
+  const md = auditReportMarkdown(report, { inFolder: false })
+  assert.match(md, /\| 失败 \| 白屏；未捕获异常 1/, 'the summary row must list 白屏 for the script failure')
+  const section = (page) => md.slice(md.indexOf(`### ${page.url}`)).split('\n### ')[0]
+  assert.match(section(broken), /判定白屏[\s\S]*未捕获异常：undefinedFunction/)
+  assert.doesNotMatch(section(broken), /服务端返回空文档|路径\/参数不对/)
+  assert.match(section(missingEntry), /判定白屏[\s\S]*404 GET [^\n]*missing-entry\.js/)
+  assert.doesNotMatch(section(missingEntry), /服务端返回空文档|路径\/参数不对/)
+  assert.match(section(empty), /服务端返回空文档[\s\S]*路径\/参数不对/)
+  // 空文档但还有别的资源失败：给出事实，不下「不是前端问题」的结论
+  assert.match(section(emptyBadCss), /服务端返回空文档[\s\S]*先排查这些/)
+  assert.doesNotMatch(section(emptyBadCss), /路径\/参数不对/)
 })
 
 test('projectSetup detects missing or partial rules without modifying AGENTS.md', async () => {

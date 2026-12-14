@@ -6,6 +6,8 @@
  *
  *   GET /        a healthy page
  *   GET /broken  a page whose script throws before the root renders (blank screen)
+ *   GET /empty   a tiny HTML document the server really sent without content
+ *   GET /spa-entry-404  an SPA shell whose entry script is missing (404), so the app never mounts
  *   GET /api500  a page that calls an API returning 500
  *   GET /login   a login form that reports success in-page
  *   GET /api/ok     200 JSON
@@ -88,6 +90,21 @@ const ROUTES = {
   '/broken': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     response.end(html(`<div id="app"></div><script>undefinedFunction()</script>`))
+  },
+  // 真正的空文档：服务端回了几乎为空的 HTML（路由猜错 / 缺上下文参数时的典型回应）。
+  '/empty': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end('<!doctype html><html><head></head><body></body></html>')
+  },
+  // 极小文档 + 一个加载失败的样式表：没有脚本参与，仍算空文档，但报告不能一口咬定「不是前端问题」。
+  '/empty-missing-css': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end('<!doctype html><html><head><link rel="stylesheet" href="/missing.css"></head><body></body></html>')
+  },
+  // 单页应用外壳：HTML 本身很小且正常，但入口脚本 404，应用根本没机会挂载。
+  '/spa-entry-404': (response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(html('<div id="app"></div><script type="module" src="/assets/missing-entry.js"></script>'))
   },
   '/api500': (response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
