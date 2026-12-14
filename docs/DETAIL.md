@@ -163,7 +163,7 @@ write 沿用 inbox 的 `level`；同一 slug + 同标题更新原条目，标题
 
 | 配置 | 默认 | 说明 |
 | --- | --- | --- |
-| `artifactsDir` | `.dsh-tester/test-reports` | 证据根目录，默认相对 `projectDir`（被测项目根），未传时才用会话工作目录；显式绝对路径优先 |
+| `artifactsDir` | `.dsh-tester/test-reports` | 证据根目录，默认相对 `projectDir`（被测项目根），未传时才用会话工作目录。传了 `projectDir` 时，指向项目外的 `artifactsDir`（如 `/tmp`）会被拒绝且不写文件；要写到项目外就不传 `projectDir` |
 | `channel` | 自动 | 优先使用的浏览器通道，如 `chrome`、`msedge`、`chromium` |
 | `headless` | `true` | 无头运行；想看它真的在点页面就设为 `false` |
 | `settleMs` | `1200` | 每次导航后等待客户端渲染的静默期 |

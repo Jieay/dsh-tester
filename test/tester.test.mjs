@@ -11,7 +11,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { auditPages, queryTarget, resolveUrl, runFlow } from '../lib/run.js'
@@ -287,6 +287,8 @@ test('the host prompt rule tells the lead how to name delegated testers', async 
   assert.match(registered.text, /不得为解锁 script 故意制造失败/)
   assert.match(registered.text, /即使你已经给了详细计划/)
   assert.match(registered.text, /5 分钟闲置回收只是兜底/)
+  assert.match(registered.text, /产物目录不要你定/)
+  assert.match(registered.text, /不要把截图\/产物指到 `\/tmp` 等项目外目录/)
   assert.match(registered.text, /任务收尾时必做.*mode: "inbox"/)
   assert.match(registered.text, /不要凭记忆写/)
   assert.match(registered.text, /mode: "write"\` 写入，再 \`mode: "resolve"\` 勾掉/)
@@ -539,6 +541,7 @@ test('the test-design-methods skill teaches the four-phase method', async () => 
   assert.match(design.content, /禁止故意写必失败断言解锁 script/)
   assert.match(design.content, /## 执行前的计划缺口审查/)
   assert.match(design.content, /整个测试任务收尾也要显式关闭/)
+  assert.match(design.content, /以项目规则为准：继续传 `projectDir`/)
   assert.match(design.content, /### 断言设计前，按动作再查经验/)
   assert.match(design.content, /### 最后一条消息必须是完整报告/)
   assert.match(design.content, /\*\*怎么分组\*\*.*总时长 = 最慢的那组/)
@@ -1076,6 +1079,8 @@ test('persona requires progress checkpoints for long tasks and reports in the us
   assert.match(persona, /recordPoint: true/)
   assert.match(persona, /即使模式二 prompt 已给计划，也必须先做缺口审查/)
   assert.match(persona, /任务用过 keepSession，收尾最后一条 flow 必须带 closeSession: true/)
+  assert.match(persona, /不要把截图\/产物指到 `\/tmp` 等项目外目录/)
+  assert.match(persona, /与项目规则冲突时（如指到 `\/tmp`），以项目规则为准/)
   assert.match(persona, /分组要均衡.*总时长 = 最慢那组/)
   // 经验走 inbox，不靠记忆
   assert.match(persona, /报告发出去之前[\s\S]{0,80}mode: "propose"` 登记到待确认清单\*\*/)
@@ -1426,7 +1431,10 @@ test('docs describe projectDir-first artifacts and the mode-one lead role consis
   assert.match(readme, /expectOnScreen/)
   assert.match(detail, /elementFromPoint/)
   assert.match(template, /expectOnScreen/)
+  assert.match(template, /工具会拒绝项目外的 `artifactsDir`/)
   assert.match(readme, /recordPoint: true/)
+  assert.match(readme, /指向项目外的 `artifactsDir`/)
+  assert.match(detail, /指向项目外的 `artifactsDir`/)
   assert.match(detail, /recordPoint: true/)
   assert.match(detail, /已有计划也先做缺口审查/)
   assert.match(readme, /`search`：按控件名、症状或报错关键词/)
@@ -1555,6 +1563,40 @@ test('expectOnScreen accepts a popup the user can actually see and captures it a
   assert.ok(report.steps[0].screenshot, 'the real post-click screenshot remains evidence')
   assert.match(report.steps[0].detail, /via Playwright locator/)
   assert.match(report.steps[0].detail, /at viewport \(\d+,\d+\)/)
+})
+
+test('artifacts outside the project are refused when projectDir is given', async () => {
+  // 实测主 agent 在委派 prompt 里写「截图保存到 /tmp/...」，116 个证据文件落进系统临时目录。
+  const { assertArtifactsInsideProject } = await import('../lib/run.js')
+  const proj = await mkdtemp(join(tmpdir(), 'dsh-tester-guard-'))
+  const outside = await mkdtemp(join(tmpdir(), 'dsh-tester-outside-'))
+  const alias = join(tmpdir(), `dsh-tester-alias-${process.pid}`)
+  const steps = [{ action: 'expectText', text: '订单' }]
+  try {
+    for (const run of [
+      () => runFlow({ url: `${fixture.baseUrl}/`, steps, projectDir: proj, ...common(), artifactsDir: outside }),
+      () => queryTarget({ url: `${fixture.baseUrl}/`, projectDir: proj, ...common(), artifactsDir: outside }),
+      () => auditPages({ urls: [`${fixture.baseUrl}/`], projectDir: proj, ...common(), artifactsDir: outside }),
+    ]) {
+      await assert.rejects(run, /被测项目之外[\s\S]*去掉 artifactsDir/)
+    }
+    assert.deepEqual(await readdir(outside), [], 'a refusal must not write anything outside the project')
+    assert.equal(sessionCount(), 0, 'a refusal must not launch or cache a browser session')
+    // 项目内的子目录允许
+    const inside = join(proj, '.dsh-tester', 'test-reports', 'round-1')
+    assert.equal((await runFlow({ url: `${fixture.baseUrl}/`, steps, projectDir: proj, ...common(), artifactsDir: inside })).ok, true)
+    // 通过符号链接别名访问同一项目，不算项目外
+    await symlink(proj, alias, 'dir')
+    assert.equal((await runFlow({ url: `${fixture.baseUrl}/`, steps, projectDir: alias, ...common(), artifactsDir: inside })).ok, true)
+    // 不传 projectDir 时任意目录仍可用（单元测试、一次性探测）
+    assert.equal((await runFlow({ url: `${fixture.baseUrl}/`, steps, ...common(), artifactsDir: outside })).ok, true)
+    // 只差一个字符串前缀的同级目录不能被误放行
+    await assert.rejects(() => assertArtifactsInsideProject(proj, `${proj}-sibling`), /被测项目之外/)
+  } finally {
+    await rm(alias, { force: true })
+    await rm(proj, { recursive: true, force: true })
+    await rm(outside, { recursive: true, force: true })
+  }
 })
 
 test('projectSetup detects missing or partial rules without modifying AGENTS.md', async () => {

@@ -31,6 +31,10 @@ const RULES = `## 前端验证
 5. **项目根目录**：被测项目的根（有 \`package.json\` 或 \`module/\` 的那层）。
    让测试角色调工具时传 \`projectDir\`——它的经验库 \`.dsh-tester/knowledge/\` 在项目根下，
    不传就找不到，每次都从零摸。被测项目就是当前工作区时可以不传。
+   **产物目录不要你定**：委派 prompt 里不要把截图/产物指到 \`/tmp\` 等项目外目录，也不要替测试角色指定
+   \`artifactsDir\`——传了 \`projectDir\` 后，工具会拒绝项目外的 \`artifactsDir\`，产物默认落
+   \`<项目根>/.dsh-tester/test-reports/\`。实测主 agent 两次在 prompt 里写「截图保存到 /tmp/...」，
+   证据链落进随时被清理的系统临时目录，项目里只剩手挑的图。
 
 子代理看不到父会话的历史，prompt 是它的唯一输入。少写一项，它就得猜，猜就是浪费时间。
 
